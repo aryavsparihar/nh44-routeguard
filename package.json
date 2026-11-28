@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@clerk/nextjs": "7.9.25",
+    "@redis/client": "6.4.0",
     "@supabase/realtime-js": "2.119.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.0",
