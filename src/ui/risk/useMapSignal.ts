@@ -1,8 +1,9 @@
 "use client";
 
-import { RealtimeClient } from "@supabase/realtime-js";
+import type { RealtimeClient } from "@supabase/realtime-js";
 import { useEffect, useRef } from "react";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
+import { openRealtime } from "@/src/ui/realtime";
 import { createReloader, type Clock } from "./map-signal";
 
 const clock: Clock = {
@@ -33,10 +34,12 @@ export function useMapSignal(reload: () => void): void {
     document.addEventListener("visibilitychange", onShow);
 
     const env = getSupabasePublicEnv();
-    let realtime: RealtimeClient | null = null;
-    if (env) {
-      realtime = new RealtimeClient(`${env.url}/realtime/v1`, { params: { apikey: env.key } });
-      realtime.channel("map").on("broadcast", { event: "changed" }, () => reloader.signal()).subscribe();
+    let realtime: RealtimeClient | null = env ? openRealtime(env.url, { params: { apikey: env.key } }) : null;
+    try {
+      realtime?.channel("map").on("broadcast", { event: "changed" }, () => reloader.signal()).subscribe();
+    } catch {
+      // No live signal; the timer above still reloads the map.
+      realtime = null;
     }
 
     return () => {
