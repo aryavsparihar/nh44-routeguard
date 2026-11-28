@@ -362,6 +362,14 @@ These are set the same way as above, as secrets or plain settings. Without them 
    ```
 
    After the round, set `AADHAAR_ALLOW_TEST_CERT=false` again.
+3. **Redis (optional, scaling):** only after the team agrees to run a Redis (a new Azure resource or an outside service). Store its URL as a secret and point `REDIS_URL` at it:
+
+   ```bash
+   az containerapp secret set --name $APP --resource-group $RG --secrets redis-url=<rediss://...>
+   az containerapp update --name $APP --resource-group $RG --set-env-vars REDIS_URL=secretref:redis-url
+   ```
+
+   Remove `REDIS_URL` to go back to Postgres alone. The app works either way (docs/scaling.md).
 
 ### 5. Let GitHub deploy without a password
 
