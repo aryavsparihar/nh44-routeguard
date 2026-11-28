@@ -26,6 +26,8 @@ export async function generateMetadata(): Promise<Metadata> {
     description: t("description"),
     manifest: "/manifest.webmanifest",
     icons: { apple: "/icons/icon-192.png" },
+    // See translate="no" below.
+    other: { google: "notranslate" },
   };
 }
 
@@ -39,7 +41,11 @@ const SW_ENABLED = process.env.NODE_ENV === "production";
 export default async function LocaleLayout({ children }: LayoutProps<"/[locale]">) {
   const locale = (await getLocale()) as Locale;
   return (
-    <html lang={locale} dir={dirFor(locale)} className={`${fontVariables} h-full antialiased`}>
+    // translate="no": the app has its own English, Hindi and Urdu. Chrome's
+    // "Translate page?" bar covered the language buttons on phones, and a
+    // machine translation would replace our reviewed safety text. Google
+    // Translate also rewrites the page's text nodes behind React's back.
+    <html lang={locale} dir={dirFor(locale)} translate="no" className={`${fontVariables} h-full antialiased`}>
       {/* Some phone browsers add attributes here before React starts
           (Chrome on iPhone: style="-webkit-text-size-adjust:100%"). This
           only stops the warning for <body>'s own attributes; text and
