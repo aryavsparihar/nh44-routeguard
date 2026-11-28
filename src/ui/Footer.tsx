@@ -15,6 +15,9 @@ export async function Footer() {
         <Link href="/privacy" className="underline">
           {t("privacy")}
         </Link>
+        <Link href="/terms" className="underline">
+          {t("terms")}
+        </Link>
       </p>
     </footer>
   );

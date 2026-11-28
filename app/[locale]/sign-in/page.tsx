@@ -22,6 +22,10 @@ export default async function SignInPage() {
       </ClerkProvider>
       <p className="text-sm text-secondary">
         {t("privacyNote")}{" "}
+        <Link href="/terms" className="underline">
+          {t("termsLink")}
+        </Link>
+        {" · "}
         <Link href="/privacy" className="underline">
           {t("privacyLink")}
         </Link>

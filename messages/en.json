@@ -21,7 +21,8 @@
   "footer": {
     "disclaimer": "RouteGuard is a student project. It is not an official government or police service. Follow instructions from J&K Traffic Police. In an emergency call 112.",
     "privacy": "Privacy",
-    "call112": "Call 112"
+    "call112": "Call 112",
+    "terms": "Terms"
   },
   "banner": {
     "stale": "Scores last updated {time}. The hourly update is late.",
@@ -66,7 +67,43 @@
     "delete": "You can delete your account. Your road reports then stay in the history without your name or user id.",
     "contactTitle": "Contact",
     "contact": "Questions about your data, or a request to correct or delete it: open an issue on our GitHub page, without personal details in it, and we answer there. Or delete your account yourself on your account page.",
-    "emergency": "RouteGuard is not an emergency service. In an emergency call 112."
+    "emergency": "RouteGuard is not an emergency service. In an emergency call 112.",
+    "collectTerms": "When you pick your role: which version of the terms of use you agreed to, and when.",
+    "terms": "The terms of use say what RouteGuard is for and what isn't allowed:",
+    "termsLink": "Terms of use"
+  },
+  "terms": {
+    "title": "Terms of use",
+    "version": "Version {version}",
+    "intro": "RouteGuard is a free student project for the NH-44 Jammu–Srinagar road. Before you pick a role you agree to these terms and to the privacy notice. The student team wrote them; a lawyer has not checked them.",
+    "whatTitle": "What RouteGuard is, and isn't",
+    "what": "RouteGuard gives advice only. Its risk scores are estimates from weather forecasts, road reports and past incidents, and they can be wrong or late. It is not an official government, police, traffic or emergency service. Orders from J&K Traffic Police and the road authorities always come first. In an emergency call 112.",
+    "yoursTitle": "Your part",
+    "yoursDecide": "You decide whether, when and where to travel or send a truck. RouteGuard's advice doesn't make that decision for you.",
+    "yoursDrive": "Drive safely and follow the law. Don't use the phone while driving: stop in a safe place first, or let someone else in the vehicle do it.",
+    "yoursTruth": "Tell the truth. You are responsible for your reports, notes, photos and everything else you send.",
+    "yoursAccount": "Keep your account to yourself. Don't let anyone else sign in as you.",
+    "misuseTitle": "Not allowed",
+    "misuseFalse": "Sending false or made-up reports, or reports meant to send trucks somewhere on purpose.",
+    "misuseHarm": "Using anything in RouteGuard (truck positions, reports, routes or times) to follow, rob, loot, threaten or harm any person, truck or load.",
+    "misuseTrack": "Adding a driver to your fleet, or sharing anyone's location, without that person knowing and agreeing.",
+    "misuseImpersonate": "Pretending to be TCU, the police, another agency or another person, or using someone else's Aadhaar.",
+    "misusePeople": "Posting photos or notes that show or name people, or that are abusive.",
+    "misuseBreak": "Trying to get round the app's security, read other people's data, overload the service or copy its data in bulk.",
+    "limitsTitle": "Built to limit misuse",
+    "limits": "RouteGuard is built so that misuse gets little:",
+    "limitsApproval": "A new account's role works only after TCU approves it.",
+    "limitsLocation": "A driver's location is shared only if the driver turns it on, only with their own agent, rounded to about 1 km. We keep only the latest point and clear it 7 days after the delivery.",
+    "limitsReports": "The public map never shows who sent a report. A report that several people flag leaves the map until an admin looks at it.",
+    "limitsAudit": "Every TCU action is written to an audit log that can't be changed.",
+    "actionTitle": "What happens after misuse",
+    "action": "TCU can take reports off the map, turn down accounts waiting for approval and change an account's role, and we can delete an account. When the law requires it, we hand what we hold to the police. Misuse can also be a crime, and the person who does it answers for it.",
+    "liabilityTitle": "No guarantee, and limits on our responsibility",
+    "liability": "RouteGuard is free and comes as it is, with no promise that it is correct, complete or always available. As far as the law allows, the RouteGuard team is not responsible for any loss, damage, delay, injury or spoiled load that comes from using RouteGuard or relying on it, or from what other people post or do with it. Each person is responsible for their own actions and posts.",
+    "changesTitle": "Changes",
+    "changes": "When the meaning of these terms changes, the version at the top changes. Your account page shows which version you agreed to.",
+    "contactTitle": "Contact",
+    "contact": "Questions, or a report of misuse: open an issue on our GitHub page, without personal details in it."
   },
   "risk": {
     "horizon": {
@@ -872,7 +909,7 @@
     "resend": "Send a new code",
     "resent": "We sent a new code.",
     "otherEmail": "Use another email",
-    "privacyNote": "By signing in you agree to how we handle your data.",
+    "privacyNote": "New accounts agree to the terms of use and the privacy notice before picking a role.",
     "privacyLink": "Privacy",
     "err": {
       "noAccount": "No account with this email.",
@@ -883,7 +920,8 @@
       "captcha": "The bot check didn't load. Reload the page and try again.",
       "other": "Could not sign in. Try again, or use another email."
     },
-    "oldSession": "Your earlier sign-in on this device had stopped working, so we signed it out. Tap “Send me a code” again."
+    "oldSession": "Your earlier sign-in on this device had stopped working, so we signed it out. Tap “Send me a code” again.",
+    "termsLink": "Terms of use"
   },
   "me": {
     "heading": "Your account",
@@ -929,7 +967,9 @@
       "submit": "Send to TCU",
       "step1": "You signed in with your email. Done.",
       "step2": "Pick your role below and send the request.",
-      "step3": "TCU approves it. Until then the map, the 48 h strip and the advisor work as for everyone."
+      "step3": "TCU approves it. Until then the map, the 48 h strip and the advisor work as for everyone.",
+      "read": "Read first:",
+      "agree": "I have read the terms of use and the privacy notice, and I agree to them."
     },
     "location": {
       "heading": "Location sharing",
@@ -1044,7 +1084,9 @@
       "advisor": "Dispatch advisor",
       "strip": "Next 48 hours",
       "map": "Risk map"
-    }
+    },
+    "termsLink": "Terms of use",
+    "termsAgreed": "You agreed to the terms of use, version {version}."
   },
   "offline": {
     "update": "New version ready.",

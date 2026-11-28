@@ -7,6 +7,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { LOCALE_LABELS } from "@/src/i18n/locale";
 import { LOCALES, type Locale } from "@/src/i18n/routing";
 import type { MeProfile } from "@/src/shared/api-types";
+import { TERMS_VERSION } from "@/src/shared/consent";
+import { isolate } from "@/src/shared/format";
 import { Field, Notice, buttonClass, inputClass, quietButtonClass } from "@/src/ui/admin/common";
 import { useApi } from "@/src/ui/api";
 import { send } from "@/src/ui/board/useShipments";
@@ -69,18 +71,21 @@ function Onboarding() {
   const locale = useLocale() as Locale;
   const [role, setRole] = useState<(typeof SELF_SERVICE)[number] | null>(null);
   const [name, setName] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!role) return;
+    if (!role || !agreed) return;
     setBusy(true);
     setMessage(null);
     const res = await send("POST", "/api/v1/me/onboarding", {
       role,
       language: locale,
       display_name: name.trim(),
+      // Sent only once the box below is ticked; the database records when.
+      terms_version: TERMS_VERSION,
     });
     if (res.status === 200 || res.status === 201) {
       // Saved as a request; the page now shows "waiting for TCU".
@@ -135,8 +140,29 @@ function Onboarding() {
         />
       </Field>
       <p className="text-sm text-secondary">{t("onboarding.once")}</p>
+      <p className="text-sm">
+        {t("onboarding.read")}{" "}
+        <Link href="/terms" target="_blank" className="underline">
+          {t("termsLink")}
+        </Link>
+        {" · "}
+        <Link href="/privacy" target="_blank" className="underline">
+          {t("privacyLink")}
+        </Link>
+      </p>
+      <label className="flex min-h-12 items-start gap-3 rounded-md border border-border-strong bg-elevated p-3 has-checked:border-primary has-checked:bg-surface">
+        <input
+          type="checkbox"
+          className="mt-1 size-5"
+          required
+          aria-required="true"
+          checked={agreed}
+          onChange={(e) => setAgreed(e.target.checked)}
+        />
+        <span>{t("onboarding.agree")}</span>
+      </label>
       {message && <Notice kind={message.kind}>{message.text}</Notice>}
-      <button type="submit" className={buttonClass} disabled={busy || !role || !name.trim()}>
+      <button type="submit" className={buttonClass} disabled={busy || !role || !name.trim() || !agreed}>
         {busy ? t("saving") : t("onboarding.submit")}
       </button>
     </form>
@@ -373,6 +399,14 @@ function Account({ me }: { me: MeProfile }) {
       <h2 id="account" className="text-xl font-bold">
         {t("account")}
       </h2>
+      {me.terms_version && (
+        <p className="text-sm text-secondary">
+          {t("termsAgreed", { version: isolate(me.terms_version) })}{" "}
+          <Link href="/terms" className="underline">
+            {t("termsLink")}
+          </Link>
+        </p>
+      )}
       {waiting > 0 && <p className="text-sm">{t("signOutWaiting", { count: waiting })}</p>}
       <button type="button" className={quietButtonClass} onClick={() => void leave()}>
         {t("signOut")}
