@@ -10,7 +10,7 @@ vi.mock("@/src/server/http/caller", async (importOriginal) => ({
   getCaller: async () => null,
 }));
 
-const { GET } = await import("@/app/api/v1/model/route");
+const { GET } = (await import("@/src/server/routes")).routeAt("/api/v1/model");
 const request = new NextRequest("http://localhost:3000/api/v1/model", { headers: { host: "localhost:3000" } });
 const noParams = { params: Promise.resolve({}) };
 

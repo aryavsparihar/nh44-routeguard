@@ -169,7 +169,7 @@ vi.mock("@/src/server/aadhaar/aadhaar.repository", () => repo);
 const keys = vi.hoisted(() => ({ aadhaarKeys: vi.fn() }));
 vi.mock("@/src/server/aadhaar/keys", () => keys);
 
-const { POST, GET } = await import("@/app/api/v1/verify/aadhaar-qr/route");
+const { POST, GET } = (await import("@/src/server/routes")).routeAt("/api/v1/verify/aadhaar-qr");
 const { AADHAAR_CONSENT_VERSION } = await import("./aadhaar.schemas");
 
 const noParams = { params: Promise.resolve({}) };

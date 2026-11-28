@@ -24,7 +24,7 @@ it("422 for unknown fields (.strict())", async () => {
 | --- | --- |
 | `vitest.config.mts` | Settings: which files are tests, coverage |
 | `src/**/*.test.ts(x)`, `app/**/*.test.ts` | The tests |
-| `app/api/routes.test.ts` | Fails if any route skips `withApi()` |
+| `app/api/routes.test.ts` | Fails if any route skips `withApi()`, a router path can't be reached through the one entry point, or a second route file appears |
 | `src/server/openapi/openapi.test.ts` | Checks the API docs match every route |
 | `src/ui/risk/xss.test.tsx` | Checks user text can't become HTML |
 

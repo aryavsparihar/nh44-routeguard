@@ -6,13 +6,13 @@ The API is split into modules, one per area of `src/server/` (reports, risk, use
 - **one router**, `<module>.routes.ts`: every path the module answers and which handler answers each method (`defineRoutes()` in `router.ts` fills in a JSON 405 for the rest);
 - its `*.schemas.ts` (zod), `*.repository.ts` (database) and, where there is logic, `*.service.ts`.
 
-`src/server/routes.ts` lists every module's router: the whole API in one file. Next.js finds a route by its folder, so each path also has an `app/api/.../route.ts`, and that file is one line that hands the path to its module's router:
+`src/server/routes.ts` lists every module's router: the whole API in one file. Every `/api/*` request comes in through one route file, and `api` finds the path in those routers (most specific pattern first: plain segment, then `[param]`, then catch-all, the order Next.js uses for folders):
 
 ```ts
-// app/api/v1/reports/route.ts
-import { reportsRoutes } from "@/src/server/reports/reports.routes";
+// app/api/[...path]/route.ts, the only API route file
+import { api } from "@/src/server/routes";
 
-export const { GET, POST, PUT, PATCH, DELETE } = reportsRoutes["/api/v1/reports"];
+export const { GET, POST, PUT, PATCH, DELETE } = api;
 ```
 
 `withApi()` gives every handler request ids, logging, the login and role check, the Origin (CSRF) check and problem+json errors, so the handler only does its own job.
@@ -57,7 +57,7 @@ export const shipmentsRoutes = defineRoutes({
 });
 ```
 
-A brand-new path also needs its one-line `app/api/.../route.ts` (copy one and change the path) and an entry in `src/server/openapi/operations.ts`. A brand-new module also goes into `src/server/routes.ts`. The tests below tell you if you miss any of these.
+A brand-new path needs no new file under `app/api/`: adding it to the module's router is enough. It also needs an entry in `src/server/openapi/operations.ts`. A brand-new module also goes into `src/server/routes.ts`. The tests below tell you if you miss any of these.
 
 ## What to use
 
@@ -86,7 +86,7 @@ Shared zod pieces live in `src/server/schemas/common.ts`: `cleanText(max)`, `tru
 - Never put user input into Supabase `.or()`, `.filter()` or `.textSearch()` strings. Use `.eq()`, `.in()`, `.gte()` with values that passed zod.
 - Writes (POST, PUT, PATCH, DELETE) need an `Origin` header that matches our host. Browsers send it. In curl or Postman, add `Origin: http://localhost:3000`.
 - In tests, mock the caller (see `with-api.test.ts` and `src/server/users/users.routes.test.ts`).
-- Every handler is made with `withApi()`: `defineRoutes()` throws at start-up for anything else. `app/api/routes.test.ts` fails the build if a `route.ts` is anything but its one line, if a router path has no `route.ts`, or if a module router is missing from `src/server/routes.ts`.
+- Every handler is made with `withApi()`: `defineRoutes()` throws at start-up for anything else. `app/api/routes.test.ts` fails the build if a second route file appears under `app/api/`, if a router path can't be reached from a real URL, or if a module router is missing from `src/server/routes.ts`.
 - TCU (admin) actions need a `reason` in the body and an audit row. Write the audit row in the same database function as the change when you can (like `admin_set_role`); otherwise call `writeAudit()` right after the change.
 - Pages: start every protected page with `await requirePageRole([...])` (`src/server/auth/page.ts`). `proxy.ts` only sends signed-out visitors to sign-in; it doesn't check roles.
-- Put a `<module>.routes.test.ts` next to the controller and call the route file's exported `GET`/`POST` directly with a `NextRequest`, so the test goes through the router too. `npm test` runs them.
+- Put a `<module>.routes.test.ts` next to the controller and call the path's handlers with a `NextRequest`: `(await import("@/src/server/routes")).routeAt("/api/v1/shipments").POST(req, { params })`. To test the URL matching too, call `GET`/`POST` from `app/api/[...path]/route.ts`. `npm test` runs them.

@@ -17,8 +17,8 @@ vi.mock("@/src/server/risk/risk.service", () => riskService);
 const roadRepo = vi.hoisted(() => ({ listRoadStatus: vi.fn() }));
 vi.mock("@/src/server/road-status/road-status.repository", () => roadRepo);
 
-const { POST: advice, GET: adviceGet } = await import("@/app/api/v1/advice/route");
-const { GET: roadStatus } = await import("@/app/api/v1/road-status/route");
+const { POST: advice, GET: adviceGet } = (await import("@/src/server/routes")).routeAt("/api/v1/advice");
+const { GET: roadStatus } = (await import("@/src/server/routes")).routeAt("/api/v1/road-status");
 
 const RUN_AT = new Date("2026-11-25T06:37:14Z");
 const noParams = { params: Promise.resolve({}) };

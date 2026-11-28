@@ -22,11 +22,11 @@ export const reportsRoutes = defineRoutes({
 });
 ```
 
-Next.js finds a route by its folder, so each path keeps an `app/api/.../route.ts`, which is one line: `export const { GET, POST, PUT, PATCH, DELETE } = reportsRoutes["/api/v1/reports"];`
+Every `/api/*` request comes in through one file, `app/api/[...path]/route.ts`: `export const { GET, POST, PUT, PATCH, DELETE } = api;`. `api` (in `src/server/routes.ts`) finds the request's path in the module routers, most specific pattern first (plain segment, then `[param]`, then catch-all, the same order Next.js uses for folders), and calls that route's handler with its params.
 
 ## Why we built it
 
-- A route can't "forget" the sign-in check, the error format or the request id. `defineRoutes()` refuses any handler `withApi()` didn't make, and `app/api/routes.test.ts` fails the build if a route file is anything but its one line.
+- A route can't "forget" the sign-in check, the error format or the request id. `defineRoutes()` refuses any handler `withApi()` didn't make, and `app/api/routes.test.ts` fails the build if any other route file appears or a router path can't be reached from a real URL.
 - One place per module: a reviewer opens `reports.routes.ts` to see every reports path, and `reports.controller.ts` to see every reports handler.
 - Every error looks the same to the app, Postman and the judges.
 
@@ -89,10 +89,10 @@ These limits are our own choices, not figures from a source.
 ## Questions you may be asked
 
 **Q: Where are your controllers and routers?**
-A: One of each per module. `src/server/reports/reports.controller.ts` holds every reports handler; `src/server/reports/reports.routes.ts` lists every reports path and which handler answers it; `src/server/routes.ts` lists every module's router. The `route.ts` files under `app/api/` are one line each, because Next.js finds routes by folder.
+A: One of each per module. `src/server/reports/reports.controller.ts` holds every reports handler; `src/server/reports/reports.routes.ts` lists every reports path and which handler answers it; `src/server/routes.ts` lists every module's router. There is one route file, `app/api/[...path]/route.ts`, which hands every request to those routers.
 
-**Q: Why not one catch-all route with your own router, like Express?**
-A: Next.js routes by folder, and its build checks each route file's types and params. A catch-all would hide our paths from Next and from its type check. The one-line route files keep Next's routing, and the module routers keep each module in one place.
+**Q: Why one catch-all route with your own matching, instead of Next's folders?**
+A: So the whole API reads like an Express app: one entry file, one list of module routers, one router and one controller per module, and no folders to keep in step. What Next's folders gave us is covered by tests instead: every router path is matched from a real URL and sent through the entry point, matching follows Next's order (plain, then `[param]`, then catch-all), two routers claiming one path fail at start-up, and a second route file under `app/api/` fails CI. Typed routes are off, so nothing is lost there.
 
 **Q: What happens if a developer forgets to check the role in a new route?**
 A: Three locks. `defineRoutes()` refuses a handler that isn't from `withApi()`, at start-up. A test fails if a route file is anything but its one line. And the database's Row Level Security checks again, so even a wrong route can't read rows the caller may not see.
