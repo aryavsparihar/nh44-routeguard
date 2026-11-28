@@ -1,4 +1,4 @@
-// The OpenAPI document must list every route under app/api/v1 with the same
+// The OpenAPI document must list every /api/v1 route in the module routers with the same
 // access and rate limit the route uses, and every example must be valid
 // input. CI runs this, so a new route without docs fails the build
 // (BUILD_PROMPT section 6).
@@ -45,7 +45,7 @@ describe("OpenAPI coverage", () => {
     expect(code.length).toBeGreaterThan(30);
   });
 
-  it("documents every route method under app/api/v1, and nothing else", () => {
+  it("documents every /api/v1 route method, and nothing else", () => {
     const inCode = code.map((r) => `${r.method} ${r.path}`).sort();
     const inSpec = OPERATIONS.map((o) => `${o.method} ${o.path}`).sort();
     expect(inSpec).toEqual(inCode);
@@ -146,8 +146,8 @@ describe("GET /api/v1/openapi.json and /api/docs", () => {
   const get = (path: string) => new NextRequest(`http://localhost:3000${path}`, { headers: { host: "localhost:3000" } });
 
   it("serves the document at both usual paths", async () => {
-    const { GET } = await import("@/app/api/v1/openapi.json/route");
-    const { GET: alias } = await import("@/app/api/openapi.json/route");
+    const { GET } = (await import("@/src/server/routes")).routeAt("/api/v1/openapi.json");
+    const { GET: alias } = (await import("@/src/server/routes")).routeAt("/api/openapi.json");
     for (const handler of [GET, alias]) {
       const res = await handler(get("/api/v1/openapi.json"), noParams);
       expect(res.status).toBe(200);
@@ -157,7 +157,7 @@ describe("GET /api/v1/openapi.json and /api/docs", () => {
   });
 
   it("serves Swagger UI from our own files", async () => {
-    const { GET } = await import("@/app/api/docs/route");
+    const { GET } = (await import("@/src/server/routes")).routeAt("/api/docs");
     const res = await GET(get("/api/docs"), noParams);
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toContain("text/html");

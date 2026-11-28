@@ -14,8 +14,8 @@ vi.mock("@/src/server/db", () => db);
 const repo = vi.hoisted(() => ({ latestRunAt: vi.fn() }));
 vi.mock("@/src/server/health/health.repository", () => repo);
 
-const { GET: health } = await import("@/app/api/v1/health/route");
-const { GET: ready } = await import("@/app/api/v1/health/ready/route");
+const { GET: health } = (await import("@/src/server/routes")).routeAt("/api/v1/health");
+const { GET: ready } = (await import("@/src/server/routes")).routeAt("/api/v1/health/ready");
 
 const NOW = new Date("2026-11-24T18:00:00Z");
 const noParams = { params: Promise.resolve({}) };

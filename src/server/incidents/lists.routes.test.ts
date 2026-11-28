@@ -19,10 +19,10 @@ vi.mock("@/src/server/official-updates/official-updates.repository", () => updat
 const reportsRepo = vi.hoisted(() => ({ listActiveReports: vi.fn(), ACTIVE_STATUSES: ["unconfirmed", "confirmed"] }));
 vi.mock("@/src/server/reports/reports.repository", () => reportsRepo);
 
-const { GET: zones } = await import("@/app/api/v1/zones/route");
-const { GET: incidents } = await import("@/app/api/v1/incidents/route");
-const { GET: updates } = await import("@/app/api/v1/official-updates/route");
-const { GET: reports, PUT: reportsPut } = await import("@/app/api/v1/reports/route");
+const { GET: zones } = (await import("@/src/server/routes")).routeAt("/api/v1/zones");
+const { GET: incidents } = (await import("@/src/server/routes")).routeAt("/api/v1/incidents");
+const { GET: updates } = (await import("@/src/server/routes")).routeAt("/api/v1/official-updates");
+const { GET: reports, PUT: reportsPut } = (await import("@/src/server/routes")).routeAt("/api/v1/reports");
 
 const noParams = { params: Promise.resolve({}) };
 const get = (path: string) =>

@@ -32,10 +32,10 @@ vi.mock("@/src/server/road-status/road-status.repository", () => road);
 const audit = vi.hoisted(() => ({ listAuditLog: vi.fn() }));
 vi.mock("@/src/server/audit-log/audit-log.repository", () => audit);
 
-const updatesRoute = await import("@/app/api/v1/admin/official-updates/route");
-const updateRoute = await import("@/app/api/v1/admin/official-updates/[id]/route");
-const roadRoute = await import("@/app/api/v1/admin/road-status/route");
-const auditRoute = await import("@/app/api/v1/admin/audit-log/route");
+const updatesRoute = (await import("@/src/server/routes")).routeAt("/api/v1/admin/official-updates");
+const updateRoute = (await import("@/src/server/routes")).routeAt("/api/v1/admin/official-updates/[id]");
+const roadRoute = (await import("@/src/server/routes")).routeAt("/api/v1/admin/road-status");
+const auditRoute = (await import("@/src/server/routes")).routeAt("/api/v1/admin/audit-log");
 
 const ID = "6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f";
 // The police role was merged into TCU on 26 Nov 2026. An old police token

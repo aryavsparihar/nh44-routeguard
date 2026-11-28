@@ -13,8 +13,8 @@ vi.mock("@/src/server/db", () => db);
 const repo = vi.hoisted(() => ({ latestRunRows: vi.fn(), latestZoneRisk: vi.fn() }));
 vi.mock("@/src/server/risk/risk.repository", () => repo);
 
-const { GET: risk } = await import("@/app/api/v1/risk/route");
-const { GET: summary } = await import("@/app/api/v1/risk/summary/route");
+const { GET: risk } = (await import("@/src/server/routes")).routeAt("/api/v1/risk");
+const { GET: summary } = (await import("@/src/server/routes")).routeAt("/api/v1/risk/summary");
 const { clearRiskCache } = await import("@/src/server/risk/risk.service");
 
 const RUN_AT = new Date("2026-11-25T06:37:14Z");

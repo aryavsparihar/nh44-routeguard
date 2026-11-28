@@ -17,8 +17,8 @@ vi.mock("@/src/server/jobs/worker", () => worker);
 const dead = vi.hoisted(() => ({ listDeadLetters: vi.fn() }));
 vi.mock("@/src/server/jobs/dead-letters.repository", () => dead);
 
-const runRoute = await import("@/app/api/v1/internal/jobs/run/route");
-const deadRoute = await import("@/app/api/v1/admin/dead-letters/route");
+const runRoute = (await import("@/src/server/routes")).routeAt("/api/v1/internal/jobs/run");
+const deadRoute = (await import("@/src/server/routes")).routeAt("/api/v1/admin/dead-letters");
 
 const SECRET = "k".repeat(48);
 const noParams = { params: Promise.resolve({}) };
