@@ -77,5 +77,8 @@ A: pgmq is free and already in our database. The job is added in the same transa
 **Q: What happens if a background job keeps failing?**
 A: It's tried 5 times (30, 60, 90, 120 seconds apart), then moved to the dead letters, which TCU can see at `/admin/jobs`.
 
+**Q: What if the worker was down and alerts piled up?**
+A: The worker removes any job queued more than 6 hours ago without running it (`src/server/jobs/worker.ts`). Every job is a road alert, and a late alert about a report from hours ago would mislead a driver. Six hours is also how long the push service keeps an alert. So a backlog never goes out all at once.
+
 **Q: What is a migration?**
 A: A numbered SQL file that changes the database. Every copy of the database runs the same files in the same order, so they all end up the same.
