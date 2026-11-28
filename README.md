@@ -51,7 +51,7 @@ flowchart LR
 
 **One request, traced:** `POST /api/v1/advice` → `proxy.ts` (language cookie, no auth needed) → `withApi()` in `src/server/http/with-api.ts` gives a request id, checks the Origin, rate-limits by IP (60 a minute, counted in Postgres), parses the body with a strict zod schema (`src/server/advice/advice.schemas.ts`) → the handler reads the newest risk rows and the Mughal Road / rail status → `decide()` in `src/shared/decide.ts` → JSON with a `reason_code` the phone translates. Offline, the phone runs the same `decide()` from its saved copy of the scores; a test checks both give the same answer.
 
-**Code layout:** `app/api/v1/**/route.ts` are thin routes; each area in `src/server/<area>/` has `*.schemas.ts` (zod), `*.repository.ts` (Drizzle queries), `*.service.ts` where there is logic, and tests next to them. Shared logic the phone also runs lives in `src/shared/`. Screens are in `src/ui/`, pages in `app/[locale]/`.
+**Code layout:** the API is split into modules in `src/server/<module>/`. Each has one controller (`*.controller.ts`, all its HTTP handlers), one router (`*.routes.ts`, every path it answers), `*.schemas.ts` (zod), `*.repository.ts` (Drizzle queries), `*.service.ts` where there is logic, and tests next to them; `src/server/routes.ts` lists every module's router. `app/api/**/route.ts` are one line each, handing the path to its module's router (Next.js finds routes by folder). Shared logic the phone also runs lives in `src/shared/`. Screens are in `src/ui/`, pages in `app/[locale]/`.
 
 ## API
 

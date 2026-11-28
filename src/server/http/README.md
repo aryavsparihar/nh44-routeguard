@@ -1,16 +1,31 @@
-# Writing an API route with `withApi()`
+# Writing an API route: controller, router, `withApi()`
 
-Every route under `app/api/v1/` goes through `withApi()`. It gives you request ids, logging, the login and role check, the Origin (CSRF) check and problem+json errors, so your route only does its own job.
+The API is split into modules, one per area of `src/server/` (reports, risk, users, shipments, ...). Each module has:
 
-## A full example
+- **one controller**, `<module>.controller.ts`: every HTTP handler of the module, each made with `withApi()`, exported together as one object (`reportsController`);
+- **one router**, `<module>.routes.ts`: every path the module answers and which handler answers each method (`defineRoutes()` in `router.ts` fills in a JSON 405 for the rest);
+- its `*.schemas.ts` (zod), `*.repository.ts` (database) and, where there is logic, `*.service.ts`.
+
+`src/server/routes.ts` lists every module's router: the whole API in one file. Next.js finds a route by its folder, so each path also has an `app/api/.../route.ts`, and that file is one line that hands the path to its module's router:
 
 ```ts
-// app/api/v1/shipments/route.ts
+// app/api/v1/reports/route.ts
+import { reportsRoutes } from "@/src/server/reports/reports.routes";
+
+export const { GET, POST, PUT, PATCH, DELETE } = reportsRoutes["/api/v1/reports"];
+```
+
+`withApi()` gives every handler request ids, logging, the login and role check, the Origin (CSRF) check and problem+json errors, so the handler only does its own job.
+
+## A full example: adding a path to a module
+
+```ts
+// src/server/shipments/shipments.controller.ts
 import { z } from "zod";
 import { readJson } from "@/src/server/http/body";
 import { ConflictError } from "@/src/server/http/errors";
 import { created } from "@/src/server/http/responses";
-import { notAllowed, withApi } from "@/src/server/http/with-api";
+import { withApi } from "@/src/server/http/with-api";
 import { truckNumber } from "@/src/server/schemas/common";
 
 const newShipment = z
@@ -20,19 +35,29 @@ const newShipment = z
   })
   .strict(); // unknown fields → 422
 
-export const POST = withApi(
+// POST /api/v1/shipments: ...what it does, who may call it, what it returns.
+const create = withApi(
   { access: ["grower", "trader", "agent"] }, // others get 403, signed out gets 401
   async ({ req, caller }) => {
     const input = await readJson(req, newShipment); // 415 / 413 / 400 / 422
-    // ...call your service here...
+    // ...call your service or repository here...
     if (alreadyActive) throw new ConflictError("This truck already has an active shipment.");
     return created(shipment, `/api/v1/shipments/${shipment.id}`); // 201 + Location
   },
 );
 
-const notSupported = notAllowed(["POST"]);
-export { notSupported as GET, notSupported as PUT, notSupported as PATCH, notSupported as DELETE };
+export const shipmentsController = { board, create, show, update, addLocation };
 ```
+
+```ts
+// src/server/shipments/shipments.routes.ts
+export const shipmentsRoutes = defineRoutes({
+  "/api/v1/shipments": { GET: c.board, POST: c.create }, // PUT, PATCH, DELETE → JSON 405
+  // ...
+});
+```
+
+A brand-new path also needs its one-line `app/api/.../route.ts` (copy one and change the path) and an entry in `src/server/openapi/operations.ts`. A brand-new module also goes into `src/server/routes.ts`. The tests below tell you if you miss any of these.
 
 ## What to use
 
@@ -46,7 +71,7 @@ export { notSupported as GET, notSupported as PUT, notSupported as PATCH, notSup
 | Return nothing | `noContent()` |
 | Fail on purpose | `throw new NotFoundError()`, `ForbiddenError`, `ConflictError`, ... (see `errors.ts`) |
 | Dynamic segment like `[id]` | `withApi<{ id: string }>(..., async ({ params }) => ...)` |
-| Methods you don't support | `notAllowed([...])`, as above, so clients get a JSON 405 |
+| Methods you don't support | Leave them out of the router: `defineRoutes()` answers them with a JSON 405 and the right `Allow` header |
 | Log something | `log.info({ zone }, "message")`. Never log bodies, tokens, phone numbers or query strings |
 | The caller in a non-public route | `requireCaller(caller)` gives a `Caller` instead of `Caller \| null` |
 | Talk to the database | `const db = await getDb()` then `db.rls((tx) => tx.select()…)` (`src/server/db`): one transaction as the caller's role and claims, so RLS applies; 503 if `DATABASE_URL` isn't set. `sql` templates only, never `sql.raw()` |
@@ -61,7 +86,7 @@ Shared zod pieces live in `src/server/schemas/common.ts`: `cleanText(max)`, `tru
 - Never put user input into Supabase `.or()`, `.filter()` or `.textSearch()` strings. Use `.eq()`, `.in()`, `.gte()` with values that passed zod.
 - Writes (POST, PUT, PATCH, DELETE) need an `Origin` header that matches our host. Browsers send it. In curl or Postman, add `Origin: http://localhost:3000`.
 - In tests, mock the caller (see `with-api.test.ts` and `src/server/users/users.routes.test.ts`).
-- Every exported handler in a `route.ts` under `app/api` must be `withApi(...)` or `notAllowed(...)`. `app/api/routes.test.ts` fails the build otherwise.
+- Every handler is made with `withApi()`: `defineRoutes()` throws at start-up for anything else. `app/api/routes.test.ts` fails the build if a `route.ts` is anything but its one line, if a router path has no `route.ts`, or if a module router is missing from `src/server/routes.ts`.
 - TCU (admin) actions need a `reason` in the body and an audit row. Write the audit row in the same database function as the change when you can (like `admin_set_role`); otherwise call `writeAudit()` right after the change.
 - Pages: start every protected page with `await requirePageRole([...])` (`src/server/auth/page.ts`). `proxy.ts` only sends signed-out visitors to sign-in; it doesn't check roles.
-- Put a `*.test.ts` next to your route and call the exported `GET`/`POST` directly with a `NextRequest`. `npm test` runs them.
+- Put a `<module>.routes.test.ts` next to the controller and call the route file's exported `GET`/`POST` directly with a `NextRequest`, so the test goes through the router too. `npm test` runs them.
