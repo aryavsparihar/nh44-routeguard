@@ -11,6 +11,12 @@ import { isJobName, jobPayloads, type JobName } from "./jobs.schemas";
 //            5 tries moves it to job_dead_letters (shown on /admin/jobs)
 // until the queue is empty or the time budget is used up. A job that is read
 // but never answered (the server stopped) comes back after 60 s.
+//
+// A job older than MAX_JOB_AGE_MS is removed without running (stale): every
+// job is a road alert, and an alert about a report or update from hours ago
+// would mislead a driver. Six hours is the same limit the push service gets
+// (TTL in src/server/push/notify.ts). This also stops a backlog that built up
+// while no worker was running from all going out at once.
 
 export type QueuedJob = { msg_id: number; read_ct: number; enqueued_at: string; job: string; payload: unknown };
 export type JobHandler = (payload: unknown, ctx: { log: Logger }) => Promise<void>;
@@ -22,12 +28,21 @@ export type Queue = {
   fail(msgId: number, error: string): Promise<"retry" | "dead" | "gone">;
 };
 
-export type RunSummary = { done: number; retry: number; dead: number; runs: number };
+export type RunSummary = { done: number; retry: number; dead: number; stale: number; runs: number };
 
 export const BATCH = 10;
 export const VISIBILITY_SECONDS = 60;
 // pg_net waits 30 s for an answer; stop taking new jobs well before that.
 export const TIME_BUDGET_MS = 20_000;
+export const MAX_JOB_AGE_MS = 6 * 3600 * 1000;
+
+// True when the job was queued more than MAX_JOB_AGE_MS before now. The
+// driver may hand the time over as text or as a Date. A time that can't be
+// read counts as not stale, so the job still runs.
+export function isStale(job: QueuedJob, now: number): boolean {
+  const queuedAt = new Date(job.enqueued_at as string | Date).getTime();
+  return Number.isFinite(queuedAt) && now - queuedAt > MAX_JOB_AGE_MS;
+}
 
 export function dbQueue(db: Db): Queue {
   return {
@@ -70,11 +85,12 @@ export async function runQueue(
   queue: Queue,
   handlers: Handlers,
   log: Logger,
-  opts: { budgetMs?: number; now?: () => number } = {},
+  opts: { budgetMs?: number; now?: () => number; clock?: () => number } = {},
 ): Promise<RunSummary> {
   const now = opts.now ?? (() => performance.now());
+  const clock = opts.clock ?? Date.now;
   const deadline = now() + (opts.budgetMs ?? TIME_BUDGET_MS);
-  const summary: RunSummary = { done: 0, retry: 0, dead: 0, runs: 0 };
+  const summary: RunSummary = { done: 0, retry: 0, dead: 0, stale: 0, runs: 0 };
 
   while (now() < deadline) {
     const jobs = await queue.read(BATCH, VISIBILITY_SECONDS);
@@ -83,6 +99,12 @@ export async function runQueue(
     for (const job of jobs) {
       const jobLog = log.child({ job: job.job, msg_id: job.msg_id, attempt: job.read_ct });
       try {
+        if (isStale(job, clock())) {
+          await queue.ack(job.msg_id);
+          summary.stale++;
+          jobLog.info({ enqueued_at: job.enqueued_at }, "job too old; removed without running");
+          continue;
+        }
         await runOne(job, handlers, jobLog);
         await queue.ack(job.msg_id);
         summary.done++;
