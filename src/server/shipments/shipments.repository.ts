@@ -1,6 +1,6 @@
 import "server-only";
 import { and, desc, eq, sql, type SQL } from "drizzle-orm";
-import { boolean, date, jsonb, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, jsonb, numeric, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import type { Db } from "@/src/server/db";
 import { shipments, shipmentStatus, truckType, users } from "@/src/server/db/schema";
 import { DbError } from "@/src/server/http/db-errors";
@@ -79,8 +79,9 @@ export async function getShipment(db: Db, id: string) {
 // A user token may insert only these columns (grants in
 // 20261125180000_shipments_fleet.sql). Drizzle names every column of a table
 // in an INSERT, so inserts go through this narrower view of the same table.
-const shipmentInsert = pgTable("shipments", {
-  id: uuid().primaryKey(),
+// id isn't in the grant: naming it fails with "permission denied" (42501),
+// so the database fills it from its default and RETURNING reads it back.
+export const shipmentInsert = pgTable("shipments", {
   created_by: text(),
   agent_id: text(),
   driver_id: text(),
@@ -134,8 +135,8 @@ export async function insertShipment(db: Db, row: NewShipment): Promise<string> 
     const [created] = await db.rls((tx) =>
       tx
         .insert(shipmentInsert)
-        .values({ ...row, id: sql`gen_random_uuid()`, status: "planned" })
-        .returning({ id: shipmentInsert.id }),
+        .values({ ...row, status: "planned" })
+        .returning({ id: sql<string>`id` }),
     );
     return created.id;
   } catch (err) {
