@@ -1,6 +1,6 @@
 # Demo script (5 minutes)
 
-One phone (or Chrome DevTools in a phone size) on the projector, one laptop with Postman and Swagger. Before we start: see the checklist at the end.
+One phone (the installed app on the Android emulator, see [demo/emulator.md](demo/emulator.md), or Chrome DevTools in a phone size) on the projector, one laptop with Postman and Swagger. Before we start: see the checklist at the end.
 
 | # | Who | Time | What we show | What to say |
 | --- | --- | --- | --- | --- |

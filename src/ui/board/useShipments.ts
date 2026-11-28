@@ -1,8 +1,8 @@
 "use client";
 
-import { RealtimeClient } from "@supabase/realtime-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
+import { openRealtime } from "@/src/ui/realtime";
 import type { Shipment } from "@/src/shared/api-types";
 import { ApiFetchError, getJson, type ApiList, type Loaded } from "@/src/ui/api";
 import { loadPrivate, savePrivate } from "@/src/ui/offline/private-store";
@@ -69,17 +69,27 @@ export function useShipments(userId: string): {
   useEffect(() => {
     const env = getSupabasePublicEnv();
     if (!env) return; // no Realtime: `live` started as "off"
-    const realtime = new RealtimeClient(`${env.url}/realtime/v1`, {
-      params: { apikey: env.key },
-      accessToken: realtimeToken,
-    });
-    const channel = realtime
-      .channel("board-shipments")
-      .on("postgres_changes", { event: "*", schema: "public", table: "shipments" }, () => reload())
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") setLive("live");
-        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setLive("off");
-      });
+    const realtime = openRealtime(env.url, { params: { apikey: env.key }, accessToken: realtimeToken });
+    // Without a socket the board says it isn't live and reloads every minute.
+    const off = () => setTimeout(() => setLive("off"), 0);
+    if (!realtime) {
+      off();
+      return;
+    }
+    let channel: ReturnType<typeof realtime.channel>;
+    try {
+      channel = realtime
+        .channel("board-shipments")
+        .on("postgres_changes", { event: "*", schema: "public", table: "shipments" }, () => reload())
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") setLive("live");
+          else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setLive("off");
+        });
+    } catch {
+      realtime.disconnect();
+      off();
+      return;
+    }
     return () => {
       void realtime.removeChannel(channel).finally(() => realtime.disconnect());
     };
