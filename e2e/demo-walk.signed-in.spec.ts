@@ -23,10 +23,23 @@ const WALKS: { who: string; email: string | null; screens: string[] }[] = [
   { who: "grower", email: "routeguard.grower+clerk_test@example.com", screens: ["/advisor", "/board", "/strip", "/me"] },
 ];
 
+// Clerk's bot protection: once signed in, Clerk's own script probes hosts
+// like 1-<id>.client.protect.clerk.com on several ports, and the ones that
+// don't resolve log "Failed to load resource" in the console. That is Clerk
+// testing the network, not our page failing, so only those are left out.
+const isClerkProbe = (sourceUrl: string): boolean => {
+  try {
+    return new URL(sourceUrl).hostname.endsWith(".protect.clerk.com");
+  } catch {
+    return false;
+  }
+};
+
 function watch(page: Page) {
   const problems: string[] = [];
   page.on("console", (msg) => {
-    if (msg.type() === "error") problems.push(`console: ${msg.text()}`);
+    if (msg.type() !== "error" || isClerkProbe(msg.location().url)) return;
+    problems.push(`console: ${msg.text()} (${msg.location().url || "no source"})`);
   });
   page.on("pageerror", (err) => problems.push(`page error: ${err.message}`));
   page.on("response", (res) => {
