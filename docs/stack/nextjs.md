@@ -18,7 +18,7 @@ Next.js is a framework built on React. You write pages and API routes as files i
 | Path | What it holds |
 | --- | --- |
 | `app/[locale]/` | The pages: `/` (map), `/strip`, `/advisor`, `/board`, `/report/new`, `/me`, `/admin/...` |
-| `app/api/v1/` | One folder per API path, e.g. `app/api/v1/risk/route.ts`: one line that hands the path to its module's router (`src/server/risk/risk.routes.ts`) |
+| `app/api/[...path]/route.ts` | The only API route file: every `/api/*` request goes to `src/server/routes.ts`, which finds the path in its module's router (e.g. `src/server/risk/risk.routes.ts`) |
 | `proxy.ts` | Runs before each request: Clerk sign-in check and language choice. Next 16 renamed "middleware" to "proxy" |
 | `next.config.ts` | Settings: `output: "standalone"`, `cacheComponents: true`, security headers, `allowedDevOrigins` |
 | `node_modules/next/dist/docs/` | The docs for our exact version. Read these before using a Next API (CLAUDE.md rule) |
@@ -55,7 +55,7 @@ A: A server component runs only on the server and sends finished HTML. A client 
 A: It runs before every page request. It checks the Clerk session, sends signed-out visitors of protected pages to `/sign-in`, and picks the language. The real permission checks are still in each API route and page.
 
 **Q: Where are your API routes?**
-A: Each module has one controller and one router in `src/server/<module>/` (`risk.controller.ts`, `risk.routes.ts`), and `src/server/routes.ts` lists them all. Next.js finds a URL by its folder in `app/api/v1/`, so each folder has a one-line `route.ts` that hands the path to its module's router.
+A: Each module has one controller and one router in `src/server/<module>/` (`risk.controller.ts`, `risk.routes.ts`), and `src/server/routes.ts` lists them all. One catch-all route file, `app/api/[...path]/route.ts`, takes every `/api/*` request and hands it to the module router that has the path.
 
 **Q: What does `output: "standalone"` mean?**
 A: The build copies only the files the server needs into `.next/standalone`. Our Docker image runs that, so the image stays small.

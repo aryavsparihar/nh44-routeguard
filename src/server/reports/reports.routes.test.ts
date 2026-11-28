@@ -43,12 +43,12 @@ const storage = vi.hoisted(() => ({
 }));
 vi.mock("@/src/server/reports/storage", () => storage);
 
-const reportsRoute = await import("@/app/api/v1/reports/route");
-const confirmRoute = await import("@/app/api/v1/reports/[id]/confirm/route");
-const flagRoute = await import("@/app/api/v1/reports/[id]/flag/route");
-const photoRoute = await import("@/app/api/v1/reports/[id]/photo/route");
-const adminRoute = await import("@/app/api/v1/admin/reports/route");
-const adminOneRoute = await import("@/app/api/v1/admin/reports/[id]/route");
+const reportsRoute = (await import("@/src/server/routes")).routeAt("/api/v1/reports");
+const confirmRoute = (await import("@/src/server/routes")).routeAt("/api/v1/reports/[id]/confirm");
+const flagRoute = (await import("@/src/server/routes")).routeAt("/api/v1/reports/[id]/flag");
+const photoRoute = (await import("@/src/server/routes")).routeAt("/api/v1/reports/[id]/photo");
+const adminRoute = (await import("@/src/server/routes")).routeAt("/api/v1/admin/reports");
+const adminOneRoute = (await import("@/src/server/routes")).routeAt("/api/v1/admin/reports/[id]");
 
 const CLIENT_ID = "3b0f7a0e-2d55-4c1a-9a3e-6a1d2c3b4e5f";
 const ID = "8c2d4e6f-1a3b-4c5d-8e7f-9a0b1c2d3e4f";

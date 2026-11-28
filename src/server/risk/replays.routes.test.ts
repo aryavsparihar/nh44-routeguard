@@ -12,8 +12,8 @@ vi.mock("@/src/server/http/caller", async (importOriginal) => ({
 const db = vi.hoisted(() => ({ getDb: vi.fn(() => Promise.reject(new Error("no database here"))) }));
 vi.mock("@/src/server/db", () => db);
 
-const { GET: LIST } = await import("@/app/api/v1/risk/replays/route");
-const { GET: ONE } = await import("@/app/api/v1/risk/replays/[id]/route");
+const { GET: LIST } = (await import("@/src/server/routes")).routeAt("/api/v1/risk/replays");
+const { GET: ONE } = (await import("@/src/server/routes")).routeAt("/api/v1/risk/replays/[id]");
 
 const get = (path: string) => new NextRequest(`http://localhost:3000${path}`, { headers: { host: "localhost:3000" } });
 const withId = (id: string) => ({ params: Promise.resolve({ id }) });

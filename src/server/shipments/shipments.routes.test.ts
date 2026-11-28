@@ -48,14 +48,14 @@ const fleetRepo = vi.hoisted(() => ({
 }));
 vi.mock("@/src/server/fleet/fleet.repository", () => fleetRepo);
 
-const shipmentsRoute = await import("@/app/api/v1/shipments/route");
-const oneRoute = await import("@/app/api/v1/shipments/[id]/route");
-const locationRoute = await import("@/app/api/v1/shipments/[id]/location/route");
-const invitesRoute = await import("@/app/api/v1/agents/invites/route");
-const acceptRoute = await import("@/app/api/v1/agents/invites/accept/route");
-const driversRoute = await import("@/app/api/v1/agents/drivers/route");
-const tokenRoute = await import("@/app/api/v1/me/realtime-token/route");
-const vouchRoute = await import("@/app/api/v1/agents/drivers/[driverId]/vouch/route");
+const shipmentsRoute = (await import("@/src/server/routes")).routeAt("/api/v1/shipments");
+const oneRoute = (await import("@/src/server/routes")).routeAt("/api/v1/shipments/[id]");
+const locationRoute = (await import("@/src/server/routes")).routeAt("/api/v1/shipments/[id]/location");
+const invitesRoute = (await import("@/src/server/routes")).routeAt("/api/v1/agents/invites");
+const acceptRoute = (await import("@/src/server/routes")).routeAt("/api/v1/agents/invites/accept");
+const driversRoute = (await import("@/src/server/routes")).routeAt("/api/v1/agents/drivers");
+const tokenRoute = (await import("@/src/server/routes")).routeAt("/api/v1/me/realtime-token");
+const vouchRoute = (await import("@/src/server/routes")).routeAt("/api/v1/agents/drivers/[driverId]/vouch");
 
 const ID = "8c2d4e6f-1a3b-4c5d-8e7f-9a0b1c2d3e4f";
 const AGENT: Caller = { userId: "user_agent1", role: "agent" };

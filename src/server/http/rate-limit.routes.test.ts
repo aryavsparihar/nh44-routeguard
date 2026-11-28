@@ -14,9 +14,9 @@ vi.mock("@/src/server/db", () => ({ getDb: async () => ({}) }));
 const store = vi.hoisted(() => ({ hitBucket: vi.fn() }));
 vi.mock("@/src/server/http/rate-limit.store", () => store);
 
-const { POST: postAdvice } = await import("@/app/api/v1/advice/route");
-const { PATCH: patchRole } = await import("@/app/api/v1/admin/users/[id]/role/route");
-const { POST: postOnboarding } = await import("@/app/api/v1/me/onboarding/route");
+const { POST: postAdvice } = (await import("@/src/server/routes")).routeAt("/api/v1/advice");
+const { PATCH: patchRole } = (await import("@/src/server/routes")).routeAt("/api/v1/admin/users/[id]/role");
+const { POST: postOnboarding } = (await import("@/src/server/routes")).routeAt("/api/v1/me/onboarding");
 
 function request(method: string, path: string, body: unknown) {
   return new NextRequest(`http://localhost:3000${path}`, {

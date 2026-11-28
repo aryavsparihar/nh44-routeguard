@@ -41,11 +41,11 @@ vi.mock("@/src/server/http/rate-limit.store", () => ({
   hitBucket: async () => ({ allowed: true, hits: 1, retryAfterSeconds: 0 }),
 }));
 
-const { GET: getMe, PATCH: patchMe, DELETE: deleteMe } = await import("@/app/api/v1/me/route");
-const { POST: postOnboarding } = await import("@/app/api/v1/me/onboarding/route");
-const { PATCH: patchRole } = await import("@/app/api/v1/admin/users/[id]/role/route");
-const { GET: listUsers } = await import("@/app/api/v1/admin/users/route");
-const { POST: postReview } = await import("@/app/api/v1/admin/users/[id]/review/route");
+const { GET: getMe, PATCH: patchMe, DELETE: deleteMe } = (await import("@/src/server/routes")).routeAt("/api/v1/me");
+const { POST: postOnboarding } = (await import("@/src/server/routes")).routeAt("/api/v1/me/onboarding");
+const { PATCH: patchRole } = (await import("@/src/server/routes")).routeAt("/api/v1/admin/users/[id]/role");
+const { GET: listUsers } = (await import("@/src/server/routes")).routeAt("/api/v1/admin/users");
+const { POST: postReview } = (await import("@/src/server/routes")).routeAt("/api/v1/admin/users/[id]/review");
 
 const DRIVER_ROW = {
   id: "user_new1",
@@ -331,7 +331,7 @@ describe("PATCH /api/v1/admin/users/{id}/role", () => {
   });
 
   it("answers GET with 405", async () => {
-    const { GET } = await import("@/app/api/v1/admin/users/[id]/role/route");
+    const { GET } = (await import("@/src/server/routes")).routeAt("/api/v1/admin/users/[id]/role");
     const res = await GET(jsonRequest("GET", path), target("user_target1"));
 
     expect(res.status).toBe(405);

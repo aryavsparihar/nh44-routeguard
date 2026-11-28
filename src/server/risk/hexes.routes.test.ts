@@ -14,7 +14,7 @@ vi.mock("@/src/server/db", () => db);
 const repo = vi.hoisted(() => ({ latestRunRows: vi.fn(), latestZoneRisk: vi.fn(), latestHexRows: vi.fn() }));
 vi.mock("@/src/server/risk/risk.repository", () => repo);
 
-const { GET } = await import("@/app/api/v1/risk/hexes/route");
+const { GET } = (await import("@/src/server/routes")).routeAt("/api/v1/risk/hexes");
 const { clearRiskCache } = await import("@/src/server/risk/risk.service");
 
 const RUN_AT = new Date("2026-11-25T06:37:14Z");

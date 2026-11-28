@@ -18,7 +18,7 @@ vi.mock("@/src/server/http/rate-limit", async (importOriginal) => ({
 const repo = vi.hoisted(() => ({ saveSubscription: vi.fn(), listMySubscriptions: vi.fn(), deleteSubscription: vi.fn() }));
 vi.mock("@/src/server/push/push.repository", () => repo);
 
-const route = await import("@/app/api/v1/push/subscriptions/route");
+const route = (await import("@/src/server/routes")).routeAt("/api/v1/push/subscriptions");
 
 const keys = generateVAPIDKeys();
 const DRIVER: Caller = { userId: "user_driver1", role: "driver" };
