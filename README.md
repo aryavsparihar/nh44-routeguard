@@ -37,7 +37,7 @@ Pixel 5 size, taken with `node scripts/ui/screenshots.mjs` on 25 Nov 2026 with t
 
 ## How it works
 
-Every tool in the stack, explained in plain words with practice questions: [docs/stack/](docs/stack/README.md).
+How the pieces fit together: [docs/architecture.md](docs/architecture.md). Every tool in the stack, explained in plain words with practice questions: [docs/stack/](docs/stack/README.md).
 
 ```mermaid
 flowchart LR
