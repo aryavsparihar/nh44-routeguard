@@ -9,7 +9,23 @@ import { toProblemResponse } from "./problem";
 import { checkRateLimit, type RateLimitName } from "./rate-limit";
 import { getRequestId } from "./request-id";
 
-type Params = Record<string, string | string[]>;
+export type Params = Record<string, string | string[]>;
+
+// What withApi() returns: a Next.js route handler.
+export type ApiHandler<P extends Params = Params> = (
+  req: NextRequest,
+  context: { params: Promise<P> },
+) => Promise<Response>;
+
+// Every handler withApi() makes, with its options, so the router can refuse
+// anything else (src/server/http/router.ts) and tests can read each route's
+// access and rate limit. Access is checked in withApi, so a handler made
+// another way could leak data.
+type ApiInfo = { options: ApiOptions; handler: (ctx: ApiContext<never>) => Promise<Response>; notAllowed: boolean };
+const madeByWithApi = new WeakMap<object, ApiInfo>();
+export const apiInfo = (fn: unknown): ApiInfo | undefined =>
+  typeof fn === "function" ? madeByWithApi.get(fn) : undefined;
+export const isApiHandler = (fn: unknown): boolean => apiInfo(fn) !== undefined;
 
 export type ApiOptions = {
   access: Access;
@@ -38,13 +54,13 @@ export type ApiContext<P extends Params> = {
 //   7. adds X-Request-Id (and no-store on non-public routes),
 //   8. writes one log line.
 //
-// Usage in app/api/v1/.../route.ts:
-//   export const GET = withApi({ access: "public" }, async ({ req }) => ok(...));
+// Usage in a module's controller (src/server/<module>/<module>.controller.ts):
+//   const list = withApi({ access: "public" }, async ({ req }) => ok(...));
 export function withApi<P extends Params = Params>(
   options: ApiOptions,
   handler: (ctx: ApiContext<P>) => Promise<Response>,
-) {
-  return async function apiHandler(
+): ApiHandler<P> {
+  const apiHandler = async function apiHandler(
     req: NextRequest,
     context: { params: Promise<P> },
   ): Promise<Response> {
@@ -103,18 +119,21 @@ export function withApi<P extends Params = Params>(
 
     return final;
   };
+  madeByWithApi.set(apiHandler, { options, handler: handler as ApiInfo["handler"], notAllowed: false });
+  return apiHandler;
 }
 
-// Route files export this for the methods they don't support, so the client
-// gets a JSON 405 with an Allow header instead of Next's plain-text one:
-//   const notSupported = notAllowed(["GET"]);
-//   export { notSupported as POST, notSupported as PUT, notSupported as PATCH, notSupported as DELETE };
-// HEAD is added for you whenever GET is allowed (Next answers HEAD from GET).
+// The answer for a method a path doesn't support, so the client gets a JSON
+// 405 with an Allow header instead of Next's plain-text one. The router
+// (router.ts) fills these in for you. HEAD is added whenever GET is allowed
+// (Next answers HEAD from GET).
 export function notAllowed(allowed: string[]) {
   const allow = allowed.includes("GET") && !allowed.includes("HEAD")
     ? [...allowed, "HEAD"]
     : allowed;
-  return withApi({ access: "public", checkOrigin: false }, async () => {
+  const handler = withApi({ access: "public", checkOrigin: false }, async () => {
     throw new MethodNotAllowedError(allow);
   });
+  madeByWithApi.get(handler)!.notAllowed = true;
+  return handler;
 }
