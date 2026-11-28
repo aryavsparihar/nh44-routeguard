@@ -22,7 +22,7 @@
 | `src/server/aadhaar/secure-qr.ts` | Pure functions: decode, unzip, check the signature, compare the name. No database, no logging |
 | `src/server/aadhaar/keys.ts` | Loads the pinned public keys |
 | `config/uidai/certs.json` | The pinned certificates, each with a SHA-256 fingerprint checked before use |
-| `app/api/v1/verify/aadhaar-qr/` | The route (rate limit: 5 tries an hour) |
+| `src/server/aadhaar/aadhaar.routes.ts` | The route `/api/v1/verify/aadhaar-qr` (rate limit: 5 tries an hour) |
 | `docs/demo/aadhaar-demo-qr.png` | A demo QR signed with **our own test key**, not UIDAI's |
 
 ## How it works in RouteGuard

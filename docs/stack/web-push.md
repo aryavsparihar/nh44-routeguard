@@ -17,7 +17,7 @@ Web Push is a browser standard. The browser gives us a "subscription" (an addres
 | --- | --- |
 | `src/server/push/config.ts` | Reads `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (secret), `VAPID_SUBJECT`. Alerts are off unless all three are set and `FEATURE_PUSH` isn't `false` |
 | `src/server/push/notify.ts` | Sends one alert per event to every browser following that zone, in that browser's language |
-| `app/api/v1/push/subscriptions/` | Turn alerts on or off for a zone |
+| `src/server/push/push.routes.ts` (`/api/v1/push/subscriptions`) | Turn alerts on or off for a zone |
 | `public/sw.js` | Shows the alert on the phone |
 
 ## How it works in RouteGuard
