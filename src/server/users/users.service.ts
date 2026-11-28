@@ -42,6 +42,10 @@ export type Me = {
   agent_id: string | null;
   approval: Approval | null;
   review_note: string | null;
+  // Which /terms version the account agreed to at onboarding, and when (null
+  // for accounts made before the terms existed, and before onboarding).
+  terms_version: string | null;
+  terms_accepted_at: Date | null;
   onboarded: boolean;
 };
 
@@ -59,6 +63,8 @@ export async function getMe(db: Db, caller: Caller): Promise<Me> {
       agent_id: null,
       approval: null,
       review_note: null,
+      terms_version: null,
+      terms_accepted_at: null,
       onboarded: false,
     };
   }
@@ -82,6 +88,7 @@ export async function onboard(
     role: input.role,
     display_name: input.display_name,
     language: input.language,
+    terms_version: input.terms_version,
   });
 
   if (result === "exists") {

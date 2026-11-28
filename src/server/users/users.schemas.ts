@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cleanText } from "@/src/server/schemas/common";
+import { TERMS_VERSION } from "@/src/shared/consent";
 
 // Roles a user can ask for (BUILD_PROMPT section 8). TCU approves every
 // request before the role works. admin is TCU itself and is never given in
@@ -15,6 +16,10 @@ export const onboardingBody = z
     // Required: TCU needs to know who is asking, and agents see it.
     display_name: cleanText(60),
     language: z.enum(LANGUAGES).optional(),
+    // The person ticked "I agree" to this version of /terms (and the privacy
+    // notice). Only the current version is accepted, so a page loaded before
+    // the terms changed gets a 422 and must be reloaded.
+    terms_version: z.literal(TERMS_VERSION),
   })
   .strict();
 

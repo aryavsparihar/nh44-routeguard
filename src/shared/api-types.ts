@@ -93,6 +93,9 @@ export type MeProfile = {
   verification_level: FleetDriver["verification_level"] | null;
   location_consent: boolean;
   consent_version: string | null;
+  // The /terms version this account agreed to at onboarding, and when.
+  terms_version?: string | null;
+  terms_accepted_at?: string | null;
   agent_id: string | null;
   // Every account waits for TCU (null before onboarding).
   approval: "pending" | "approved" | "rejected" | null;

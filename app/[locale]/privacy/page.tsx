@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { PRIVACY_VERSION } from "@/src/shared/consent";
 import { isolate } from "@/src/shared/format";
@@ -19,6 +20,7 @@ const COLLECT = [
   "collectLocation",
   "collectAlerts",
   "collectAadhaar",
+  "collectTerms",
   "collectLogs",
 ] as const;
 
@@ -33,6 +35,12 @@ export default async function PrivacyPage() {
       <h1 className="text-2xl font-bold">{t("title")}</h1>
       <p className="text-sm text-secondary">{t("version", { version: isolate(PRIVACY_VERSION) })}</p>
       <p>{t("intro")}</p>
+      <p>
+        {t("terms")}{" "}
+        <Link href="/terms" className="underline">
+          {t("termsLink")}
+        </Link>
+      </p>
 
       <h2>{t("collectTitle")}</h2>
       <ul className="list-disc ps-5">

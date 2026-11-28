@@ -6,6 +6,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Caller } from "@/src/server/http/caller";
 import { NotFoundError, ServiceUnavailableError } from "@/src/server/http/errors";
+import { TERMS_VERSION } from "@/src/shared/consent";
 
 let fakeCaller: Caller | null = null;
 vi.mock("@/src/server/http/caller", async (importOriginal) => ({
@@ -106,6 +107,8 @@ describe("GET /api/v1/me", () => {
       agent_id: null,
       approval: null,
       review_note: null,
+      terms_version: null,
+      terms_accepted_at: null,
       onboarded: false,
     });
   });
@@ -124,7 +127,7 @@ describe("POST /api/v1/me/onboarding", () => {
   const path = "/api/v1/me/onboarding";
 
   it("is 401 when signed out", async () => {
-    const res = await postOnboarding(jsonRequest("POST", path, { role: "driver", display_name: "Bashir" }), noParams);
+    const res = await postOnboarding(jsonRequest("POST", path, { role: "driver", display_name: "Bashir", terms_version: TERMS_VERSION }), noParams);
     expect(res.status).toBe(401);
   });
 
@@ -148,16 +151,29 @@ describe("POST /api/v1/me/onboarding", () => {
 
   it.each([{}, { display_name: "" }, { display_name: "   " }])("needs a name (422): %o", async (extra) => {
     fakeCaller = { userId: "user_new1", role: null };
-    const res = await postOnboarding(jsonRequest("POST", path, { role: "driver", ...extra }), noParams);
+    const res = await postOnboarding(jsonRequest("POST", path, { role: "driver", terms_version: TERMS_VERSION, ...extra }), noParams);
 
     expect(res.status).toBe(422);
     expect((await res.json()).errors).toEqual([expect.objectContaining({ path: "display_name" })]);
     expect(repo.insertOwnUser).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["no terms version", {}],
+    ["an older terms version", { terms_version: "2026-01-01" }],
+    ["a ticked box without the version", { terms_version: true }],
+  ])("needs the current terms of use agreed (422): %s", async (_name, terms) => {
+    fakeCaller = { userId: "user_new1", role: null };
+    const res = await postOnboarding(jsonRequest("POST", path, { role: "driver", display_name: "Bashir", ...terms }), noParams);
+
+    expect(res.status).toBe(422);
+    expect((await res.json()).errors).toEqual([expect.objectContaining({ path: "terms_version" })]);
+    expect(repo.insertOwnUser).not.toHaveBeenCalled();
+  });
+
   it("is 409 when the token already has a role", async () => {
     fakeCaller = { userId: "user_new1", role: "grower" };
-    const res = await postOnboarding(jsonRequest("POST", path, { role: "driver", display_name: "Bashir" }), noParams);
+    const res = await postOnboarding(jsonRequest("POST", path, { role: "driver", display_name: "Bashir", terms_version: TERMS_VERSION }), noParams);
 
     expect(res.status).toBe(409);
     expect(repo.insertOwnUser).not.toHaveBeenCalled();
@@ -169,7 +185,7 @@ describe("POST /api/v1/me/onboarding", () => {
     repo.findUser.mockResolvedValue({ ...DRIVER_ROW, approval: "pending" });
 
     const res = await postOnboarding(
-      jsonRequest("POST", path, { role: "driver", display_name: "  Test driver ", language: "ur" }),
+      jsonRequest("POST", path, { role: "driver", display_name: "  Test driver ", language: "ur", terms_version: TERMS_VERSION }),
       noParams,
     );
 
@@ -180,6 +196,7 @@ describe("POST /api/v1/me/onboarding", () => {
       role: "driver",
       display_name: "Test driver",
       language: "ur",
+      terms_version: TERMS_VERSION,
     });
     // No role in the token until TCU approves.
     expect(clerk.setClerkRole).not.toHaveBeenCalled();
@@ -191,7 +208,7 @@ describe("POST /api/v1/me/onboarding", () => {
     repo.insertOwnUser.mockResolvedValue("exists");
     repo.findUser.mockResolvedValue({ ...DRIVER_ROW, approval: "pending" });
 
-    const res = await postOnboarding(jsonRequest("POST", path, { role: "driver", display_name: "Bashir" }), noParams);
+    const res = await postOnboarding(jsonRequest("POST", path, { role: "driver", display_name: "Bashir", terms_version: TERMS_VERSION }), noParams);
 
     expect(res.status).toBe(200);
     expect(clerk.setClerkRole).not.toHaveBeenCalled();
@@ -202,7 +219,7 @@ describe("POST /api/v1/me/onboarding", () => {
     repo.insertOwnUser.mockResolvedValue("exists");
     repo.findUser.mockResolvedValue(DRIVER_ROW);
 
-    const res = await postOnboarding(jsonRequest("POST", path, { role: "agent", display_name: "Bashir" }), noParams);
+    const res = await postOnboarding(jsonRequest("POST", path, { role: "agent", display_name: "Bashir", terms_version: TERMS_VERSION }), noParams);
 
     expect(res.status).toBe(409);
     expect(clerk.setClerkRole).not.toHaveBeenCalled();
@@ -214,7 +231,7 @@ describe("POST /api/v1/me/onboarding", () => {
     repo.findUser.mockResolvedValue({ ...DRIVER_ROW, approval: "pending" });
     clerk.setClerkRole.mockRejectedValue(new ServiceUnavailableError());
 
-    const res = await postOnboarding(jsonRequest("POST", path, { role: "driver", display_name: "Bashir" }), noParams);
+    const res = await postOnboarding(jsonRequest("POST", path, { role: "driver", display_name: "Bashir", terms_version: TERMS_VERSION }), noParams);
 
     expect(res.status).toBe(201);
   });

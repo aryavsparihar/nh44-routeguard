@@ -7,7 +7,7 @@ describe("isProtectedPage", () => {
     (path) => expect(isProtectedPage(path)).toBe(true),
   );
 
-  it.each(["/", "/status", "/administrator", "/boardroom", "/report", "/sign-in", "/media", "/api/v1/me", "/api/v1/admin/users/x/role"])(
+  it.each(["/", "/status", "/terms", "/administrator", "/boardroom", "/report", "/sign-in", "/media", "/api/v1/me", "/api/v1/admin/users/x/role"])(
     "leaves %s to the page or withApi()",
     (path) => expect(isProtectedPage(path)).toBe(false),
   );

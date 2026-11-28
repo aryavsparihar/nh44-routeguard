@@ -21,6 +21,8 @@ const profileColumns = {
   agent_id: users.agent_id,
   approval: users.approval,
   review_note: users.review_note,
+  terms_version: users.terms_version,
+  terms_accepted_at: users.terms_accepted_at,
 };
 export type Approval = "pending" | "approved" | "rejected";
 export type UserProfile = {
@@ -34,6 +36,8 @@ export type UserProfile = {
   agent_id: string | null;
   approval: Approval;
   review_note: string | null;
+  terms_version: string | null;
+  terms_accepted_at: Date | null;
 };
 
 // RLS lets you read your own row (and admins read all), so this returns null
@@ -48,10 +52,14 @@ export type NewOwnUser = {
   role: Role;
   display_name?: string;
   language?: string;
+  // The /terms version the person ticked "I agree" to. The database records
+  // the time itself and refuses a self-signup without a version.
+  terms_version: string;
 };
 
 // Signed-in users may insert only these columns of public.users (column
-// grants in 20261124160007_rls_policies.sql). Drizzle names every column of
+// grants in 20261124160007_rls_policies.sql and, for terms_version,
+// 20261129010000_terms_acceptance.sql). Drizzle names every column of
 // a table in an INSERT, so a self-signup goes through this narrower view of
 // the same table; the database fills the rest with its defaults.
 export const ownUserInsert = pgTable("users", {
@@ -59,10 +67,11 @@ export const ownUserInsert = pgTable("users", {
   role: userRole().notNull(),
   display_name: text(),
   language: text(),
+  terms_version: text(),
 });
 
-// Creates your own row. The RLS insert policy only allows your own id and a
-// self-service role. Returns "exists" when you already have a row.
+// Creates your own row. The RLS insert policy only allows your own id, a
+// self-service role and a terms version. Returns "exists" when you already have a row.
 export async function insertOwnUser(db: Db, row: NewOwnUser): Promise<"created" | "exists"> {
   try {
     await db.rls((tx) =>
@@ -71,6 +80,7 @@ export async function insertOwnUser(db: Db, row: NewOwnUser): Promise<"created" 
         role: row.role,
         display_name: row.display_name,
         language: row.language ?? sql`default`,
+        terms_version: row.terms_version,
       }),
     );
     return "created";

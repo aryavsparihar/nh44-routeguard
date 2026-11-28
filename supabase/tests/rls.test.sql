@@ -12,7 +12,7 @@
 
 begin;
 
-select plan(243);
+select plan(248);
 
 -- ===========================================================================
 -- Fixtures (as the owner, so RLS doesn't apply)
@@ -284,8 +284,18 @@ select throws_ok($$ insert into public.users (id, role) values ('user_testother'
   '42501', null::text, 'new user: cannot create someone else''s row');
 select throws_ok($$ insert into public.users (id, role, verification_level) values ('user_testnew', 'grower', 'official') $$,
   '42501', null::text, 'new user: cannot set their own verification level');
-select lives_ok($$ insert into public.users (id, role, display_name) values ('user_testnew', 'grower', 'New grower') $$,
+select throws_ok($$ insert into public.users (id, role, display_name) values ('user_testnew', 'grower', 'New grower') $$,
+  '42501', null::text, 'new user: cannot sign up without agreeing to the terms');
+select throws_ok($$ insert into public.users (id, role, display_name, terms_version) values ('user_testnew', 'grower', 'New grower', 'yes') $$,
+  '23514', null::text, 'new user: the terms version must be a date');
+select throws_ok($$ insert into public.users (id, role, display_name, terms_version, terms_accepted_at) values ('user_testnew', 'grower', 'New grower', '2026-11-29', '2020-01-01') $$,
+  '42501', null::text, 'new user: cannot set when they agreed');
+select lives_ok($$ insert into public.users (id, role, display_name, terms_version) values ('user_testnew', 'grower', 'New grower', '2026-11-29') $$,
   'new user: can create their own row as a grower');
+select is((select terms_version from public.users where id = 'user_testnew'), '2026-11-29',
+  'new user: the terms version they agreed to is kept');
+select is((select terms_accepted_at from public.users where id = 'user_testnew'), now(),
+  'new user: the database records when they agreed');
 
 -- ===========================================================================
 -- Admin

@@ -20,17 +20,17 @@ const args = { targetId: "user_t1", role: "police" as const, reason: "Demo", req
 
 describe("insertOwnUser", () => {
   it("returns 'created' when the insert works", async () => {
-    expect(await insertOwnUser(fakeDb({}), { id: "user_t1", role: "driver" })).toBe("created");
+    expect(await insertOwnUser(fakeDb({}), { id: "user_t1", role: "driver", terms_version: "2026-11-29" })).toBe("created");
   });
 
   it("returns 'exists' on a duplicate key", async () => {
     const db = fakeDb({ error: new DbError("23505") });
-    expect(await insertOwnUser(db, { id: "user_t1", role: "driver" })).toBe("exists");
+    expect(await insertOwnUser(db, { id: "user_t1", role: "driver", terms_version: "2026-11-29" })).toBe("exists");
   });
 
   it("passes a 503 through when the database doesn't answer", async () => {
     const db = fakeDb({ error: new ServiceUnavailableError("down") });
-    await expect(insertOwnUser(db, { id: "user_t1", role: "driver" })).rejects.toBeInstanceOf(
+    await expect(insertOwnUser(db, { id: "user_t1", role: "driver", terms_version: "2026-11-29" })).rejects.toBeInstanceOf(
       ServiceUnavailableError,
     );
   });
@@ -39,12 +39,12 @@ describe("insertOwnUser", () => {
     const query = drizzle
       .mock()
       .insert(ownUserInsert)
-      .values({ id: "user_t1", role: "driver", display_name: undefined, language: sql`default` })
+      .values({ id: "user_t1", role: "driver", display_name: undefined, language: sql`default`, terms_version: "2026-11-29" })
       .toSQL();
     expect(query.sql).toBe(
-      'insert into "users" ("id", "role", "display_name", "language") values ($1, $2, default, default)',
+      'insert into "users" ("id", "role", "display_name", "language", "terms_version") values ($1, $2, default, default, $3)',
     );
-    expect(query.params).toEqual(["user_t1", "driver"]);
+    expect(query.params).toEqual(["user_t1", "driver", "2026-11-29"]);
   });
 });
 

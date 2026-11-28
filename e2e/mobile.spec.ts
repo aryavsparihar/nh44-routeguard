@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 // Public screens a judge opens on a phone. Each must fit the screen: no
 // sideways scrolling (live-app bug L1: the map page was 560 px wide).
-const PUBLIC_PAGES = ["/", "/strip", "/advisor", "/status", "/privacy", "/sign-in"];
+const PUBLIC_PAGES = ["/", "/strip", "/advisor", "/status", "/privacy", "/terms", "/sign-in"];
 
 async function overflow(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
