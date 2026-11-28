@@ -737,7 +737,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"role\": \"driver\"\n}",
+              "raw": "{\n  \"role\": \"driver\",\n  \"display_name\": \"Bashir\",\n  \"terms_version\": \"2026-11-29\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

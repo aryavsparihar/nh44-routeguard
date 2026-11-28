@@ -15,6 +15,7 @@ import type { Role } from "@/src/server/http/caller";
 import { incidentsQuery } from "@/src/server/incidents/incidents.schemas";
 import { deadLettersQuery } from "@/src/server/jobs/jobs.schemas";
 import { subscriptionBody, unsubscribeBody } from "@/src/server/push/push.schemas";
+import { TERMS_VERSION } from "@/src/shared/consent";
 import { modelCard } from "@/src/server/model/model-card";
 import { decide, type Lot } from "@/src/shared/decide";
 import type { RiskRow } from "@/src/shared/risk";
@@ -205,6 +206,8 @@ const exampleMe = {
   agent_id: AGENT,
   approval: "approved",
   review_note: null,
+  terms_version: TERMS_VERSION,
+  terms_accepted_at: "2026-11-29T05:12:00.000Z",
   onboarded: true,
 };
 
@@ -621,11 +624,11 @@ export const OPERATIONS: Operation[] = [
     tag: "Me",
     summary: "Ask for your role once: grower, trader, agent or driver",
     description:
-      "Saves the request as approval 'pending'. TCU approves it (POST /api/v1/admin/users/{id}/review); only then does the role reach the session token. Until then the account counts as signed in with no role.",
+      "Needs terms_version: the current /terms version, sent only after the person ticks \"I agree\" to the terms of use and the privacy notice (an older version is a 422). The database records when. Saves the request as approval 'pending'. TCU approves it (POST /api/v1/admin/users/{id}/review); only then does the role reach the session token. Until then the account counts as signed in with no role.",
     access: "signed-in",
     rateLimit: "role",
     body: onboardingBody,
-    bodyExample: { role: "driver", display_name: "Bashir", language: "ur" },
+    bodyExample: { role: "driver", display_name: "Bashir", language: "ur", terms_version: TERMS_VERSION },
     success: {
       201: { description: "Request saved; waiting for TCU.", example: { ...exampleMe, approval: "pending", agent_id: null } },
       200: { description: "The same request again.", example: { ...exampleMe, approval: "pending", agent_id: null } },
