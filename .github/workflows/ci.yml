@@ -68,6 +68,39 @@ jobs:
       - name: No secret keys in the browser bundle or prerendered pages
         run: bash scripts/ci/check-bundle-secrets.sh
 
+  redis:
+    # The optional Redis (REDIS_URL) against a real Redis: connect, expiry,
+    # and rate-limit counting. The app never needs Redis; this checks it
+    # works when someone turns it on.
+    name: Redis adapter (real Redis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Redis tests
+        env:
+          REDIS_TEST_URL: redis://localhost:6379
+        run: npx vitest run src/server/cache src/server/http/rate-limit.store.test.ts src/server/risk/risk.service.test.ts
+
   # Builds the same image the deploy workflow ships (without keys), starts
   # it, and runs the post-deploy smoke test against it. Proves the
   # Dockerfile on every PR before it ever reaches Azure.
