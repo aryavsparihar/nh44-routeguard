@@ -6,6 +6,7 @@ import type { Locale } from "@/src/i18n/routing";
 import type { ReviewUser } from "@/src/shared/api-types";
 import { formatDate, isolate } from "@/src/shared/format";
 import { sendJson, useApi, type ApiList } from "@/src/ui/api";
+import { shownCards, type Decided } from "./approvals-list";
 import { Field, Notice, buttonClass, inputClass, quietButtonClass, useErrorText } from "./common";
 
 type Tab = "pending" | "rejected";
@@ -20,6 +21,8 @@ export function ApprovalsAdmin() {
   const t = useTranslations("admin.approvals");
   const [tab, setTab] = useState<Tab>("pending");
   const [rows, retry, refresh] = useApi<ApiList<ReviewUser>>(`/api/v1/admin/users?approval=${tab}`);
+  // Cards TCU just decided stay on screen with the outcome (approvals-list.ts).
+  const [decided, setDecided] = useState<ReadonlyMap<string, Decided>>(new Map());
 
   useEffect(() => {
     const again = () => {
@@ -43,7 +46,11 @@ export function ApprovalsAdmin() {
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label={t("show")} className="flex gap-2">
           {(["pending", "rejected"] as const).map((k) => (
-            <button key={k} type="button" className={chip} aria-pressed={tab === k} onClick={() => setTab(k)}>
+            <button key={k} type="button" className={chip} aria-pressed={tab === k} onClick={() => {
+                setTab(k);
+                setDecided(new Map());
+              }}
+            >
               {t(`tab.${k}`)}
               {tab === k && rows.state === "ready" ? ` (${rows.value.data.length})` : ""}
             </button>
@@ -63,14 +70,21 @@ export function ApprovalsAdmin() {
           </button>
         </div>
       )}
-      {rows.state === "ready" && rows.value.data.length === 0 && (
+      {rows.state === "ready" && rows.value.data.length === 0 && decided.size === 0 && (
         <p className="rounded-md bg-surface p-3">{tab === "pending" ? t("emptyPending") : t("emptyRejected")}</p>
       )}
-      {rows.state === "ready" && rows.value.data.length > 0 && (
+      {rows.state === "ready" && (rows.value.data.length > 0 || decided.size > 0) && (
         <ul className="flex flex-col gap-3">
-          {rows.value.data.map((user) => (
+          {shownCards(rows.value.data, decided).map(({ user, done }, index) => (
             <li key={user.id}>
-              <ReviewCard user={user} onDone={refresh} />
+              <ReviewCard
+                user={user}
+                done={done}
+                onDone={(text) => {
+                  setDecided((old) => new Map(old).set(user.id, { user, index, text }));
+                  refresh();
+                }}
+              />
             </li>
           ))}
         </ul>
@@ -79,7 +93,15 @@ export function ApprovalsAdmin() {
   );
 }
 
-function ReviewCard({ user, onDone }: { user: ReviewUser; onDone: () => void }) {
+function ReviewCard({
+  user,
+  done,
+  onDone,
+}: {
+  user: ReviewUser;
+  done: string | null; // the outcome, once TCU has decided
+  onDone: (text: string) => void;
+}) {
   const t = useTranslations("admin.approvals");
   const tm = useTranslations("me");
   const tb = useTranslations("board");
@@ -88,11 +110,11 @@ function ReviewCard({ user, onDone }: { user: ReviewUser; onDone: () => void }) 
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   async function decide(decision: "approved" | "rejected") {
     setBusy(true);
-    setNotice(null);
+    setError(null);
     const result = await sendJson<{ approval: string }>(
       "POST",
       `/api/v1/admin/users/${encodeURIComponent(user.id)}/review`,
@@ -100,11 +122,10 @@ function ReviewCard({ user, onDone }: { user: ReviewUser; onDone: () => void }) 
     );
     setBusy(false);
     if (!result.ok) {
-      setNotice({ kind: "error", text: result.status === 409 ? t("already") : errorText(result.status) });
+      setError(result.status === 409 ? t("already") : errorText(result.status));
       return;
     }
-    setNotice({ kind: "ok", text: decision === "approved" ? t("approvedDone") : t("rejectedDone") });
-    onDone();
+    onDone(decision === "approved" ? t("approvedDone") : t("rejectedDone"));
   }
 
   return (
@@ -135,8 +156,9 @@ function ReviewCard({ user, onDone }: { user: ReviewUser; onDone: () => void }) 
           </>
         )}
       </dl>
-      {notice && <Notice kind={notice.kind}>{notice.text}</Notice>}
-      {!rejecting && (
+      {done && <Notice kind="ok">{done}</Notice>}
+      {error && <Notice kind="error">{error}</Notice>}
+      {!done && !rejecting && (
         <div className="flex flex-wrap gap-2">
           <button type="button" className={buttonClass} disabled={busy} onClick={() => void decide("approved")}>
             {busy ? t("saving") : t("approve")}
@@ -148,7 +170,7 @@ function ReviewCard({ user, onDone }: { user: ReviewUser; onDone: () => void }) 
           )}
         </div>
       )}
-      {rejecting && (
+      {!done && rejecting && (
         <div className="flex flex-col gap-2">
           <Field id={`note-${user.id}`} label={t("reasonLabel")} hint={t("reasonHint")} invalid={false}>
             <textarea
