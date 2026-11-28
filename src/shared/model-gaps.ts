@@ -1,10 +1,12 @@
 // "Reports vs the model" (improves Round 1 features 1 and 5, the live risk map
 // and road reports): confirmed road reports that sit on a map cell the weather
-// model scores Low for that same hazard. The score is never changed here: the
-// job already counts a confirmed report as raising the zone's confidence
-// (jobs/risk/scoring.py, report_agrees). This only shows where the people on
-// the road and the weather model disagree, so a reader can look twice and we
-// can see where the model needs work.
+// model scores Low for that same hazard. The score is never changed here. The
+// job lets a confirmed report raise confidence only when it matches the
+// hazard the model already ranks highest (jobs/risk/scoring.py,
+// report_agrees, used by confidence()), so a report the model scores Low
+// changes nothing there. This shows where the people on the road and the
+// weather model disagree, so a reader can look twice and we can see where
+// the model needs work.
 // Runs in the browser too: no server-only imports here.
 import type { PublicReport, RiskHex } from "./api-types";
 import { centresOf, nearestCell } from "./cell-closures";
