@@ -1,7 +1,7 @@
 // The newest risk run: memory (60 s), then the shared Redis copy when
 // REDIS_URL is set, then the database.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeKv } from "@/test/fake-kv";
+import { fakeKv } from "@/src/server/cache/fake-kv";
 
 const repo = vi.hoisted(() => ({ latestRunRows: vi.fn() }));
 vi.mock("@/src/server/risk/risk.repository", () => repo);

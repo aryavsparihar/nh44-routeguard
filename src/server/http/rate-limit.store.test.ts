@@ -1,7 +1,7 @@
 // The shared rate-limit counter: Redis when REDIS_URL is set, Postgres
 // otherwise or when Redis fails.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeKv } from "@/test/fake-kv";
+import { fakeKv } from "@/src/server/cache/fake-kv";
 
 const pg = vi.hoisted(() => ({ rls: vi.fn() }));
 vi.mock("@/src/server/db", () => ({ getDb: async () => pg }));
