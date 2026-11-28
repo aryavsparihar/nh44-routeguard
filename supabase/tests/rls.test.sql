@@ -797,6 +797,12 @@ set local role anon;
 select throws_ok($$ select private.enqueue_job('report.created', '{}') $$, '42501', null::text,
   'jobs: signed-out visitors cannot add jobs');
 
+-- The hosted queue may already hold more jobs than one read returns (50), and
+-- ours is the newest. Hide the others from this read; the rollback at the end
+-- puts them back as they were.
+set local role postgres;
+update pgmq.q_jobs set vt = now() + interval '1 hour'
+where message -> 'payload' ->> 'report_id' is distinct from '00000000-0000-4000-8000-0000000000f1';
 set local role routeguard_worker;
 create temp table job_seen on commit drop as
   select * from private.read_jobs(50, 30) where payload ->> 'report_id' = '00000000-0000-4000-8000-0000000000f1';
