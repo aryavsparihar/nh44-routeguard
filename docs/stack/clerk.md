@@ -23,7 +23,7 @@ We chose email codes, not SMS: SMS is a paid Clerk feature, and we don't spend m
 | `src/server/auth/page.ts` | `requirePageRole([...])`, the role check at the top of every protected page |
 | `src/server/clerk/users.ts` | Server-only calls to Clerk: set a role, read emails for the TCU list |
 | `app/[locale]/sign-in/` | The sign-in page |
-| `app/api/v1/me/realtime-token/route.ts` | Gives the board the caller's own short-lived token for Supabase Realtime |
+| `src/server/users/users.controller.ts` (`realtimeToken`) | Gives the board the caller's own short-lived token for Supabase Realtime |
 
 ## How it works in RouteGuard
 

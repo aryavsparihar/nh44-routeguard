@@ -20,9 +20,8 @@
 | --- | --- |
 | `src/server/openapi/operations.ts` | One hand-written list of every operation, with examples |
 | `src/server/openapi/spec.ts` | Builds the OpenAPI 3.1 document |
-| `src/server/openapi/openapi.test.ts` | Checks the list against every `route.ts`: method, path, access and rate limit must match; every example must pass the route's schema |
-| `app/api/v1/openapi.json/route.ts` | Serves the document at `/api/v1/openapi.json` |
-| `app/api/docs/route.ts` | Swagger UI at `/api/docs` |
+| `src/server/openapi/openapi.test.ts` | Checks the list against every module router (`src/server/routes.ts`): method, path, access and rate limit must match; every example must pass the route's schema |
+| `src/server/openapi/openapi.controller.ts` | Serves the document at `/api/v1/openapi.json` and Swagger UI at `/api/docs` |
 | `scripts/ui/copy-swagger-ui.mjs` | Copies Swagger UI from `swagger-ui-dist` into `public/vendor/`, so no CDN is needed |
 | `postman/` | The collection, the `local` and `ci` environments, and a README |
 

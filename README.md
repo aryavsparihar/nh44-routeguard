@@ -51,7 +51,7 @@ flowchart LR
 
 **One request, traced:** `POST /api/v1/advice` → `proxy.ts` (language cookie, no auth needed) → `withApi()` in `src/server/http/with-api.ts` gives a request id, checks the Origin, rate-limits by IP (60 a minute, counted in Postgres), parses the body with a strict zod schema (`src/server/advice/advice.schemas.ts`) → the handler reads the newest risk rows and the Mughal Road / rail status → `decide()` in `src/shared/decide.ts` → JSON with a `reason_code` the phone translates. Offline, the phone runs the same `decide()` from its saved copy of the scores; a test checks both give the same answer.
 
-**Code layout:** `app/api/v1/**/route.ts` are thin routes; each area in `src/server/<area>/` has `*.schemas.ts` (zod), `*.repository.ts` (Drizzle queries), `*.service.ts` where there is logic, and tests next to them. Shared logic the phone also runs lives in `src/shared/`. Screens are in `src/ui/`, pages in `app/[locale]/`.
+**Code layout:** the API is split into modules in `src/server/<module>/`. Each has one controller (`*.controller.ts`, all its HTTP handlers), one router (`*.routes.ts`, every path it answers), `*.schemas.ts` (zod), `*.repository.ts` (Drizzle queries), `*.service.ts` where there is logic, and tests next to them; `src/server/routes.ts` lists every module's router. `app/api/**/route.ts` are one line each, handing the path to its module's router (Next.js finds routes by folder). Shared logic the phone also runs lives in `src/shared/`. Screens are in `src/ui/`, pages in `app/[locale]/`.
 
 ## API
 
@@ -152,7 +152,7 @@ jobs/.venv/bin/python jobs/run_risk.py --dry-run
 
 | What | How to run | Count (26 Nov 2026) |
 | --- | --- | --- |
-| Unit and API tests (Vitest): `decide()`, priority, schemas, problem+json, rate limits, the Aadhaar QR checker, every route's status codes with fake repositories | `npm test` (coverage: `npm test -- --coverage`) | 750 tests in 82 files, all passing; 43.2% of lines covered (most UI files have no unit tests) |
+| Unit and API tests (Vitest): `decide()`, priority, schemas, problem+json, rate limits, the Aadhaar QR checker, every route's status codes with fake repositories | `npm test` (coverage: `npm test -- --coverage`) | 753 tests in 82 files, all passing; 43.7% of lines covered (most UI files have no unit tests) |
 | Risk job (pytest) | `python3 -m pytest jobs/tests` | 162 passing |
 | Database tests (pgTAP): RLS, roles, reports, Aadhaar, audit | `npm run db:test` (runs on the linked Supabase project inside a transaction that is rolled back; no Docker) | 243 passing |
 | Playwright on Pixel 5 and a 360 px phone | `npm run build && npm run e2e` (`E2E_DB=1` for the tests that need keys) | 12 tests per phone, plus 8 signed-in flows with the demo accounts (unverified driver asked to get verified, vouched driver's report, offline outbox, the whole offline story, board, official update, TCU approving a new driver, Aadhaar demo QR) and a read-only walk through the demo script's screens as each account (no console errors, no failed `/api/v1` call), including TCU and a grower reaching their screens by tapping; 9 per phone run in CI without keys |

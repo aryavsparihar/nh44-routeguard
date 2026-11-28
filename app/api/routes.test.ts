@@ -1,13 +1,19 @@
-// Every API route must go through withApi() (or notAllowed(), which uses
-// it). That is where access is checked, so a route written any other way
-// could leak data without anyone noticing. This test reads each route.ts
-// under app/api and fails if a handler is exported some other way.
+// The API is built from modules (src/server/routes.ts): each module has one
+// controller with all its handlers and one router with every path it
+// answers. Next.js finds routes by folder, so each path also has a
+// route.ts, and that file must be nothing but the one line that hands the
+// path to its module's router. These checks keep the three in step, and keep
+// every handler going through withApi(), where access is checked: a handler
+// made any other way could leak data without anyone noticing.
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
+import { defineRoutes, METHODS, routeEntries } from "@/src/server/http/router";
+import { apiInfo, withApi } from "@/src/server/http/with-api";
+import { ok } from "@/src/server/http/responses";
+import { MODULE_ROUTERS } from "@/src/server/routes";
 
 const API_DIR = join(process.cwd(), "app", "api");
-const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
 function routeFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -17,65 +23,91 @@ function routeFiles(dir: string): string[] {
   });
 }
 
-// Names of the handlers a file exports, and what each one is defined as.
-function exportedHandlers(source: string): { method: string; wrappedSafely: boolean }[] {
-  const handlers: { method: string; wrappedSafely: boolean }[] = [];
-  const isSafe = (name: string) =>
-    new RegExp(`(?:const|let|var)\\s+${name}\\s*=\\s*(?:withApi|notAllowed)\\s*[(<]`).test(source);
+// "app/api/v1/reports/[id]/route.ts" → "/api/v1/reports/[id]"
+const pathOf = (file: string) => `/${relative(join(process.cwd(), "app"), file).split(sep).slice(0, -1).join("/")}`;
+const camel = (mod: string) => mod.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
 
-  // export const GET = withApi(...)
-  for (const match of source.matchAll(/export\s+const\s+([A-Z]+)\s*=/g)) {
-    if (METHODS.includes(match[1])) handlers.push({ method: match[1], wrappedSafely: isSafe(match[1]) });
-  }
-  // export function GET / export async function GET: never allowed
-  for (const match of source.matchAll(/export\s+(?:async\s+)?function\s+([A-Z]+)/g)) {
-    if (METHODS.includes(match[1])) handlers.push({ method: match[1], wrappedSafely: false });
-  }
-  // export { notSupported as POST, ... }
-  for (const block of source.matchAll(/export\s*{([^}]*)}/g)) {
-    for (const part of block[1].split(",")) {
-      const [local, exported = local] = part.trim().split(/\s+as\s+/);
-      if (METHODS.includes(exported)) handlers.push({ method: exported, wrappedSafely: isSafe(local) });
-    }
-  }
-  return handlers;
+// The only thing a route.ts may contain.
+function expectedRouteFile(path: string, mod: string): string {
+  const v = `${camel(mod)}Routes`;
+  return `// ${path}: see src/server/${mod}/${mod}.routes.ts and ${mod}.controller.ts.
+import { ${v} } from "@/src/server/${mod}/${mod}.routes";
+
+export const { GET, POST, PUT, PATCH, DELETE } = ${v}["${path}"];
+`;
 }
 
 const files = routeFiles(API_DIR);
+const owner = new Map<string, string>(); // path → module
+for (const [mod, router] of Object.entries(MODULE_ROUTERS)) {
+  for (const path of Object.keys(router)) {
+    expect(owner.has(path), `${path} is in two modules`).toBe(false);
+    owner.set(path, mod);
+  }
+}
 
-describe("API routes", () => {
-  it("finds the route files", () => {
-    expect(files.length).toBeGreaterThan(0);
+describe("API modules and route files", () => {
+  it("finds the route files and the modules", () => {
+    expect(files.length).toBeGreaterThan(40);
+    expect(Object.keys(MODULE_ROUTERS).length).toBeGreaterThan(10);
   });
 
   it.each(files.map((file) => [relative(process.cwd(), file), file]))(
-    "%s exports only withApi()/notAllowed() handlers",
+    "%s only hands its path to its module's router",
     (_name, file) => {
-      const handlers = exportedHandlers(readFileSync(file, "utf8"));
-      expect(handlers.length).toBeGreaterThan(0);
-      expect(handlers.filter((h) => !h.wrappedSafely).map((h) => h.method)).toEqual([]);
+      const path = pathOf(file);
+      const mod = owner.get(path);
+      expect(mod, `${path} is in no module's router`).toBeDefined();
+      expect(readFileSync(file, "utf8")).toBe(expectedRouteFile(path, mod!));
     },
   );
+
+  it("has a route file for every path in every router", () => {
+    const onDisk = new Set(files.map(pathOf));
+    expect([...owner.keys()].filter((p) => !onDisk.has(p))).toEqual([]);
+  });
+
+  it("lists every module router in src/server/routes.ts", () => {
+    const dir = join(process.cwd(), "src", "server");
+    const routers = readdirSync(dir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .filter((d) => readdirSync(join(dir, d.name)).includes(`${d.name}.routes.ts`))
+      .map((d) => d.name)
+      .sort();
+    expect(Object.keys(MODULE_ROUTERS).sort()).toEqual(routers);
+  });
+
+  it("answers every method of every path with a withApi() handler", () => {
+    for (const [path, handlers] of Object.values(MODULE_ROUTERS).flatMap((r) => Object.entries(r))) {
+      for (const m of METHODS) expect(apiInfo((handlers as Record<string, unknown>)[m]), `${m} ${path}`).toBeDefined();
+    }
+    expect(routeEntries(Object.values(MODULE_ROUTERS)).length).toBeGreaterThan(40);
+  });
 });
 
-describe("the check itself", () => {
-  it("catches a plain exported function", () => {
-    expect(exportedHandlers("export async function GET() { return new Response('hi') }")).toEqual([
-      { method: "GET", wrappedSafely: false },
-    ]);
+describe("the router itself", () => {
+  const handler = withApi({ access: "public" }, async () => ok(1));
+
+  it("refuses a handler that withApi() didn't make", () => {
+    const plain = async () => new Response("hi");
+    expect(() => defineRoutes({ "/api/v1/x": { GET: plain as never } })).toThrow("must be made with withApi()");
   });
 
-  it("catches a const that isn't wrapped", () => {
-    expect(exportedHandlers("export const POST = async () => new Response('hi');")).toEqual([
-      { method: "POST", wrappedSafely: false },
-    ]);
+  it("refuses a path outside /api/ and a path with no handlers", () => {
+    expect(() => defineRoutes({ "/v1/x": { GET: handler } })).toThrow("start with /api/");
+    expect(() => defineRoutes({ "/api/v1/x": {} })).toThrow("has no handlers");
   });
 
-  it("accepts withApi with a type argument and re-exports of notAllowed", () => {
-    const source = `
-      export const PATCH = withApi<{ id: string }>({ access: ["admin"] }, async () => ok(1));
-      const notSupported = notAllowed(["PATCH"]);
-      export { notSupported as GET, notSupported as POST };`;
-    expect(exportedHandlers(source).every((h) => h.wrappedSafely)).toBe(true);
+  it("answers the methods a path doesn't list with a JSON 405 naming the ones it does", async () => {
+    const routes = defineRoutes({ "/api/v1/x": { GET: handler, POST: handler } });
+    expect(routes["/api/v1/x"].GET).toBe(handler);
+    expect(apiInfo(routes["/api/v1/x"].DELETE)?.notAllowed).toBe(true);
+    expect(routeEntries([routes]).map((e) => e.method)).toEqual(["GET", "POST"]);
+    const { NextRequest } = await import("next/server");
+    const res = await routes["/api/v1/x"].DELETE(new NextRequest("http://localhost/api/v1/x", { method: "DELETE" }), {
+      params: Promise.resolve({}),
+    });
+    expect(res.status).toBe(405);
+    expect(res.headers.get("allow")).toBe("GET, POST, HEAD");
   });
 });

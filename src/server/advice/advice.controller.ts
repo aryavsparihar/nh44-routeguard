@@ -1,0 +1,29 @@
+import "server-only";
+// The advice module's HTTP handler. Paths are in advice.routes.ts.
+import { adviceRequest } from "@/src/server/advice/advice.schemas";
+import { getDb } from "@/src/server/db";
+import { readJson } from "@/src/server/http/body";
+import { ServiceUnavailableError } from "@/src/server/http/errors";
+import { ok } from "@/src/server/http/responses";
+import { withApi } from "@/src/server/http/with-api";
+import { getLatestRun } from "@/src/server/risk/risk.service";
+import { getRoadStatus } from "@/src/server/road-status/road-status.service";
+import { decide, type Lot } from "@/src/shared/decide";
+
+// POST /api/v1/advice: SEND, HOLD, RAIL or DIVERT for one lot, from the
+// newest risk scores and the admin-set road status. Public; nothing is
+// stored. The phone runs the same decide() when it is offline (L12).
+// Rate limited: 60 requests a minute per IP (section 10).
+const advise = withApi({ access: "public", rateLimit: "advice" }, async ({ req }) => {
+  const lot = (await readJson(req, adviceRequest)) as Lot;
+  const [run, road] = await Promise.all([
+    getLatestRun(getDb),
+    getDb().then(getRoadStatus),
+  ]).catch(() => {
+    throw new ServiceUnavailableError("The risk scores can't be read right now. Try again soon.");
+  });
+  const advice = decide(lot, { rows: run.rows, run_at: run.runAt?.toISOString() ?? null }, road);
+  return ok(advice, { headers: { "Cache-Control": "no-store" } });
+});
+
+export const adviceController = { advise };

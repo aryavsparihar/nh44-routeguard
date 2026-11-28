@@ -18,7 +18,7 @@ Next.js is a framework built on React. You write pages and API routes as files i
 | Path | What it holds |
 | --- | --- |
 | `app/[locale]/` | The pages: `/` (map), `/strip`, `/advisor`, `/board`, `/report/new`, `/me`, `/admin/...` |
-| `app/api/v1/` | Every API route, e.g. `app/api/v1/risk/route.ts` |
+| `app/api/v1/` | One folder per API path, e.g. `app/api/v1/risk/route.ts`: one line that hands the path to its module's router (`src/server/risk/risk.routes.ts`) |
 | `proxy.ts` | Runs before each request: Clerk sign-in check and language choice. Next 16 renamed "middleware" to "proxy" |
 | `next.config.ts` | Settings: `output: "standalone"`, `cacheComponents: true`, security headers, `allowedDevOrigins` |
 | `node_modules/next/dist/docs/` | The docs for our exact version. Read these before using a Next API (CLAUDE.md rule) |
@@ -26,7 +26,7 @@ Next.js is a framework built on React. You write pages and API routes as files i
 ## How it works in RouteGuard
 
 - **Pages** are server components by default. A file that starts with `"use client"` runs in the browser too (for buttons, forms, the map).
-- **Routes** export functions named after the HTTP method: `export const GET = withApi(...)`.
+- **Routes** export functions named after the HTTP method. Ours come from the module's router: `export const { GET, POST, PUT, PATCH, DELETE } = riskRoutes["/api/v1/risk"];`. The handlers live in the module's controller (`src/server/risk/risk.controller.ts`), all wrapped in `withApi()`.
 - **`[locale]`** in the folder name means the page exists in `en`, `hi` and `ur`. The URL stays `/board`; the language comes from the `rg_lang` cookie.
 - **Next 16 changes we rely on:** `proxy.ts` instead of `middleware.ts`, `await auth()`, `await params` (route params are a Promise now), and `cacheComponents` (parts of a page can be cached, and anything that reads the session sits inside `<Suspense>`).
 
@@ -55,7 +55,7 @@ A: A server component runs only on the server and sends finished HTML. A client 
 A: It runs before every page request. It checks the Clerk session, sends signed-out visitors of protected pages to `/sign-in`, and picks the language. The real permission checks are still in each API route and page.
 
 **Q: Where are your API routes?**
-A: In `app/api/v1/`. Each folder is one URL, and the `route.ts` file inside it exports `GET`, `POST` and so on, all wrapped in our `withApi()` helper.
+A: Each module has one controller and one router in `src/server/<module>/` (`risk.controller.ts`, `risk.routes.ts`), and `src/server/routes.ts` lists them all. Next.js finds a URL by its folder in `app/api/v1/`, so each folder has a one-line `route.ts` that hands the path to its module's router.
 
 **Q: What does `output: "standalone"` mean?**
 A: The build copies only the files the server needs into `.next/standalone`. Our Docker image runs that, so the image stays small.
