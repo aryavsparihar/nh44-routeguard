@@ -32,7 +32,7 @@ function post(headers: Record<string, string> = {}) {
 
 beforeEach(() => {
   fakeCaller = null;
-  worker.runQueue.mockReset().mockResolvedValue({ done: 2, retry: 0, dead: 0, runs: 1 });
+  worker.runQueue.mockReset().mockResolvedValue({ done: 2, retry: 0, dead: 0, stale: 0, runs: 1 });
   dead.listDeadLetters.mockReset();
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -56,7 +56,7 @@ describe("POST /api/v1/internal/jobs/run", () => {
     vi.stubEnv("JOBS_SECRET", SECRET);
     const res = await runRoute.POST(post({ "x-jobs-secret": SECRET }), noParams);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ data: { done: 2, retry: 0, dead: 0, runs: 1 } });
+    expect(await res.json()).toEqual({ data: { done: 2, retry: 0, dead: 0, stale: 0, runs: 1 } });
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
 

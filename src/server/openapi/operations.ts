@@ -1110,14 +1110,14 @@ export const OPERATIONS: Operation[] = [
     tag: "Internal",
     summary: "Run the queue worker (called by pg_cron, not by browsers)",
     description:
-      "Takes waiting jobs from the queue for up to 20 s: a finished job is removed, a failed one is tried again later, and after 5 tries it goes to the dead letters. No Origin check; the X-Jobs-Secret header is the lock.",
+      "Takes waiting jobs from the queue for up to 20 s: a finished job is removed, a failed one is tried again later, and after 5 tries it goes to the dead letters. A job queued more than 6 hours ago is removed without running (`stale`), since its alert would be out of date. No Origin check; the X-Jobs-Secret header is the lock.",
     access: "public",
     checkOrigin: false,
     headers: [
       { name: "X-Jobs-Secret", required: true, schema: z.string(), description: "The JOBS_SECRET value (also in Supabase Vault as jobs_secret)." },
     ],
     success: {
-      200: { description: "What this run did.", example: { done: 3, retry: 0, dead: 0, runs: 1 } },
+      200: { description: "What this run did.", example: { done: 3, retry: 0, dead: 0, stale: 0, runs: 1 } },
     },
     errors: {
       401: "Send the worker secret in the X-Jobs-Secret header.",

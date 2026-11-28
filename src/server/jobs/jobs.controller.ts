@@ -15,7 +15,7 @@ import { dbQueue, runQueue } from "@/src/server/jobs/worker";
 // part 2). pg_cron calls it every minute through pg_net, only while a job is
 // waiting, with the X-Jobs-Secret header (the JOBS_SECRET value, kept in
 // Supabase Vault). Not for browsers: no Origin check, the secret is the lock.
-//   200  { data: { done, retry, dead, runs } }
+//   200  { data: { done, retry, dead, stale, runs } }
 //   401  wrong or missing secret
 //   503  JOBS_SECRET or the database is not set up on this server
 const runJobs = withApi({ access: "public", checkOrigin: false }, async ({ req, log }) => {
