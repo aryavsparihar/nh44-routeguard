@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import { PROTECTED_PAGES, isProtectedPage } from "@/src/server/auth/protected-pages";
+import { apiInfo } from "@/src/server/http/with-api";
+import { MODULE_ROUTERS } from "@/src/server/routes";
 
 type FakeRequest = { method: string; url: string; mode: string; headers: Headers };
 type Policy = {
@@ -103,10 +105,16 @@ describe("service worker policy", () => {
   });
 
   it("caches only API routes that are public and send public Cache-Control", () => {
+    // The GET handler each cached path's module router uses (src/server/routes.ts).
+    const getHandler = (path: string) =>
+      Object.values(MODULE_ROUTERS)
+        .map((router) => (router as Record<string, { GET: unknown }>)[path]?.GET)
+        .find(Boolean);
     for (const path of policy.CACHED_API) {
-      const source = readFileSync(`app${path}/route.ts`, "utf8");
-      expect(source, path).toMatch(/access: "public"/);
-      expect(source, path).toMatch(/public, max-age|RISK_CACHE_CONTROL/);
+      const info = apiInfo(getHandler(path));
+      expect(info?.notAllowed, path).toBe(false);
+      expect(info?.options.access, path).toBe("public");
+      expect(info?.handler.toString(), path).toMatch(/public, max-age|RISK_CACHE_CONTROL/);
     }
   });
 

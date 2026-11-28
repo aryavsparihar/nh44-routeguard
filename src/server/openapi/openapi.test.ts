@@ -2,10 +2,10 @@
 // access and rate limit the route uses, and every example must be valid
 // input. CI runs this, so a new route without docs fails the build
 // (BUILD_PROMPT section 6).
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
+import { routeEntries } from "@/src/server/http/router";
+import { MODULE_ROUTERS } from "@/src/server/routes";
 import { OPERATIONS } from "./operations";
 import { buildOpenApi, errorsFor } from "./spec";
 
@@ -14,39 +14,25 @@ vi.mock("@/src/server/http/caller", async (importOriginal) => ({
   getCaller: async () => null,
 }));
 
-type Found = { method: string; path: string; access: string; rateLimit: string | null; file: string };
+type Found = { method: string; path: string; access: string | readonly string[]; rateLimit: string | null; checkOrigin: boolean };
 
-function routeFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) return routeFiles(full);
-    return name === "route.ts" ? [full] : [];
-  });
-}
-
-// "app/api/v1/reports/[id]/route.ts" → "/api/v1/reports/{id}"
-function apiPath(file: string): string {
-  return `/${file.replace(/^app\//, "").replace(/\/route\.ts$/, "")}`.replace(/\[([^\]]+)\]/g, "{$1}");
-}
-
-const HANDLER =
-  /export const (GET|POST|PATCH|DELETE|PUT)\s*=\s*withApi(?:<[^>]*>)?\(\s*\{\s*access:\s*("public"|"signed-in"|\[[^\]]*\])(?:,\s*rateLimit:\s*"(\w+)")?/g;
-
+// Every method the module routers answer under /api/v1 (src/server/routes.ts),
+// with the access and rate limit its withApi() was given.
+// "/api/v1/reports/[id]" → "/api/v1/reports/{id}"
 function routesInCode(): Found[] {
-  return routeFiles("app/api/v1").flatMap((file) => {
-    const source = readFileSync(file, "utf8");
-    return [...source.matchAll(HANDLER)].map((m) => ({
-      method: m[1].toLowerCase(),
-      path: apiPath(file),
-      access: m[2].replace(/\s+/g, ""),
-      rateLimit: m[3] ?? null,
-      file,
+  return routeEntries(Object.values(MODULE_ROUTERS))
+    .filter((r) => r.path.startsWith("/api/v1/"))
+    .map((r) => ({
+      method: r.method.toLowerCase(),
+      path: r.path.replace(/\[([^\]]+)\]/g, "{$1}"),
+      access: r.options.access,
+      rateLimit: r.options.rateLimit ?? null,
+      checkOrigin: r.options.checkOrigin !== false,
     }));
-  });
 }
 
 // '"public"', '"signed-in"' or the sorted role list, for comparing.
-const accessOf = (a: (typeof OPERATIONS)[number]["access"] | string) => {
+const accessOf = (a: (typeof OPERATIONS)[number]["access"] | string | readonly string[]) => {
   if (typeof a === "string" && !a.startsWith("[")) return a.startsWith('"') ? a : JSON.stringify(a);
   const roles: string[] = typeof a === "string" ? JSON.parse(a) : [...a];
   return JSON.stringify(roles.sort());
@@ -74,9 +60,9 @@ describe("OpenAPI coverage", () => {
   });
 
   it("marks the routes without an Origin check, and only those", () => {
-    const NO_ORIGIN = /export const (POST|PATCH|DELETE|PUT)\s*=\s*withApi(?:<[^>]*>)?\(\s*\{[^}]*checkOrigin:\s*false/g;
-    const inCode = routeFiles("app/api/v1")
-      .flatMap((file) => [...readFileSync(file, "utf8").matchAll(NO_ORIGIN)].map((m) => `${m[1].toLowerCase()} ${apiPath(file)}`))
+    const inCode = code
+      .filter((r) => !r.checkOrigin)
+      .map((r) => `${r.method} ${r.path}`)
       .sort();
     const inSpec = OPERATIONS.filter((o) => o.checkOrigin === false).map((o) => `${o.method} ${o.path}`).sort();
     expect(inSpec).toEqual(inCode);
