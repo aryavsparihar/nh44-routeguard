@@ -300,6 +300,8 @@ export const users = pgTable("users", {
   reviewed_by: text(),
   reviewed_at: timestamp({ withTimezone: true, mode: "date" }),
   review_note: text(),
+  terms_version: text(),
+  terms_accepted_at: timestamp({ withTimezone: true, mode: "date" }),
 }).enableRLS();
 
 export const verifications = pgTable("verifications", {

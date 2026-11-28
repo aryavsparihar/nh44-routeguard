@@ -802,6 +802,8 @@ export type Database = {
           reviewed_at: string | null
           reviewed_by: string | null
           role: Database["public"]["Enums"]["user_role"]
+          terms_accepted_at: string | null
+          terms_version: string | null
           updated_at: string
           verification_level: Database["public"]["Enums"]["verification_level"]
         }
@@ -819,6 +821,8 @@ export type Database = {
           reviewed_at?: string | null
           reviewed_by?: string | null
           role: Database["public"]["Enums"]["user_role"]
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           updated_at?: string
           verification_level?: Database["public"]["Enums"]["verification_level"]
         }
@@ -836,6 +840,8 @@ export type Database = {
           reviewed_at?: string | null
           reviewed_by?: string | null
           role?: Database["public"]["Enums"]["user_role"]
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           updated_at?: string
           verification_level?: Database["public"]["Enums"]["verification_level"]
         }
