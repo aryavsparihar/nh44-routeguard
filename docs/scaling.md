@@ -13,7 +13,7 @@ Risk is scored once an hour for everyone by `jobs/run_risk.py` (GitHub Actions, 
 - `ETag` is the latest `run_at`. A client that sends it back in `If-None-Match` gets `304 Not Modified` with no body.
 - `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=3300`, because the data changes once an hour.
 - Each server instance keeps the last answer in memory for 60 s, so most requests never reach the database.
-- Not built: a shared Redis cache. Nobody created an Upstash account, and section 17 allows us to skip it. The memory cache plus HTTP caching covers our load.
+- Optional shared Redis cache (`REDIS_URL`, off unless set). With it, the newest run is also kept in Redis for the same 60 s (`rg:risk:latest`), so a burst spread over many replicas, or a replica that just started, still costs about one database read a minute in total instead of one per replica. Order: memory, then Redis, then the database. Built and tested (`src/server/cache/redis.ts`, `src/server/risk/risk.service.test.ts`, and a CI job against a real Redis container); **not switched on in any environment yet**, and not measured.
 
 ### Measured
 
@@ -36,7 +36,8 @@ autocannon reports p97.5 rather than p95. These numbers are for one process on a
 
 ## 4. Horizontal scaling on Azure Container Apps
 
-- **Stateless app.** Sessions are Clerk tokens. Rate limits are counted in Postgres (`private.rate_limits`), so they hold across replicas. The memory cache is only an optimisation: losing it costs one database read.
+- **Stateless app.** Sessions are Clerk tokens. Rate limits are counted in Postgres (`private.rate_limits`), so they hold across replicas; with `REDIS_URL` set they are counted in Redis instead (same fixed windows, `rg:rl:<bucket>:<window start>`), which takes one database write off every limited request. The memory cache is only an optimisation: losing it costs one database read.
+- **Redis is never required.** Connecting gives up after 1 s, each command after 300 ms, and after a failed connect the app doesn't try again for 30 s. Any Redis error sends that request to Postgres, so a slow or missing Redis can't take the app down. Nothing personal is stored in Redis beyond what `private.rate_limits` already holds (role name plus user id, or a keyed hash of the IP).
 - **Settings** (in `.github/workflows/deploy.yml`): 0.5 vCPU, 1 GiB, `min-replicas 0`, `max-replicas 3`, HTTP scale rule at 80 concurrent requests. The Container Apps ingress balances across replicas. With min 0 nothing is charged while nobody uses the app; before the demo we warm it up by calling `/api/v1/health/ready`.
 - **Database connections:** Drizzle over the Supabase transaction pooler (port 6543), at most 5 connections per replica, so 3 replicas use at most 15.
 - Not measured yet: the replica count rising under load on Azure. That needs the app deployed; the plan is a one- or two-minute run of `scripts/load/risk.mjs` against the live URL with a screenshot of the portal's Metrics page.
@@ -44,7 +45,7 @@ autocannon reports p97.5 rather than p95. These numbers are for one process on a
 ## 5. Not built
 
 - Read replicas for Postgres. A next step if reads ever outgrow one database, which the cache makes unlikely.
-- Redis (see section 2).
+- A Redis server. The code is ready (`REDIS_URL`), but no Redis is running for the deployed app: that is a new Azure resource (Azure Cache for Redis) or an outside service (Upstash), and needs the team's yes first.
 
 ## Diagram
 
@@ -55,6 +56,7 @@ flowchart LR
   ingress --> r2[Replica 2]
   ingress --> r3[Replica 3]
   r1 & r2 & r3 -->|pooler :6543, max 5 each| db[(Supabase Postgres<br/>RLS, rate limits)]
+  r1 & r2 & r3 -.->|optional REDIS_URL:<br/>rate limits, risk copy| redis[(Redis)]
   r1 & r2 & r3 -->|enqueue in same transaction| q[[pgmq queue]]
   cron[pg_cron, every minute if due] -->|JOBS_SECRET| worker[/api/v1/internal/jobs/run/]
   worker --> q
