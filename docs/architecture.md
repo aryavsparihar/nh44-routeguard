@@ -173,6 +173,13 @@ controller; the OpenAPI document and the Postman collection list them too.
   last 4 digits are kept) → `official` (TCU). Reports from vouched drivers and
   TCU show at once; others need two confirmations from verified users within
   2 km and 3 h. Details: [verification.md](verification.md).
+- **Truck positions:** a driver shares one only with location sharing on; it
+  is stored rounded to about 1 km and goes only to the shipment's own agent
+  and the driver. No signed-in token can read `shipments.last_location`
+  (so Supabase's REST API refuses it and Realtime leaves it out of every
+  event); the app reads positions through `private.my_truck_positions()`,
+  which answers only for that agent and driver. TCU sees the trucks, not where
+  they are.
 
 Three locks on every protected thing:
 
@@ -207,7 +214,7 @@ Scheduled with pg_cron:
 
 The app connects with its own login `routeguard_app`, which can read nothing
 until it switches to the caller's role. Privileged writes and their audit row
-run in one transaction. 30 migrations in `supabase/migrations/`.
+run in one transaction. 31 migrations in `supabase/migrations/`.
 
 ## 6. Background work
 
@@ -276,8 +283,8 @@ Details: [offline.md](offline.md).
 
 | Tool | What it checks (count on 29 Nov 2026) |
 |---|---|
-| Vitest 5.1 | 739 tests: routes through the real entry point, schemas, advice rules, worker, photo cleaning, rate limits |
-| pgTAP | 248 database checks against the real database, rolled back: RLS, functions, storage, queue |
+| Vitest 5.1 | 747 tests: routes through the real entry point, schemas, advice rules, worker, photo cleaning, rate limits |
+| pgTAP | 259 database checks against the real database, rolled back: RLS, functions, storage, queue |
 | Playwright | 43 phone-size tests (signed-out, and signed-in with test accounts) |
 | pytest | The risk job, scoring and backtest |
 | Postman + newman | The API collection. CI runs the keyless folders (public reads and error answers) against the Docker image; the signed-in folders run locally with real keys |
