@@ -254,6 +254,26 @@ You need Node.js 24 and, for the risk job, Python 3.12.
 3. `npm run dev` and open http://localhost:3000.
 4. Optional: `node scripts/seed-demo.mts` (needs the secret keys) for the demo accounts and data.
 
+### Show it on an Android emulator
+
+To show RouteGuard as an installed app on a phone without deploying it. One-time setup (Android SDK, the `RouteGuard_Pixel` emulator, GPU setting): [docs/demo/emulator.md](docs/demo/emulator.md).
+
+1. Production build (the service worker only runs in one):
+   ```bash
+   npm run build && npm start
+   ```
+2. Start the emulator (the Android SDK's `emulator` and `platform-tools` folders must be on your `PATH`):
+   ```bash
+   emulator -avd RouteGuard_Pixel -no-boot-anim
+   ```
+3. Once it has booted, point the emulator's `localhost:3000` at the laptop:
+   ```bash
+   adb reverse tcp:3000 tcp:3000
+   ```
+4. In the emulator's Chrome open `http://localhost:3000`, then menu (⋮) → **Add to Home screen** → **Install**.
+
+To show offline, airplane mode is not enough; also run `adb reverse --remove tcp:3000` (and `adb reverse tcp:3000 tcp:3000` to come back). Details in the guide.
+
 ### Changing the database
 
 Don't edit tables in the Supabase dashboard. Add a migration instead, so everyone stays in sync:
