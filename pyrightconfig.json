@@ -1,0 +1,19 @@
+{
+  "venvPath": "jobs",
+  "venv": ".venv",
+  "extraPaths": [
+    "jobs",
+    "jobs/tests",
+    "scripts",
+    "scripts/round2"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/.venv",
+    "**/.venv-*",
+    "**/__pycache__",
+    ".next",
+    "team-guides"
+  ],
+  "typeCheckingMode": "basic"
+}

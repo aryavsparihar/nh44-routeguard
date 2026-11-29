@@ -1,0 +1,24 @@
+{
+  // Shared editor settings for this project. They override your user settings
+  // only inside this folder.
+
+  // TypeScript: use the project's own version (node_modules), the one the
+  // build and CI use, instead of the one bundled with VS Code.
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+
+  // Python: the risk job's environment (jobs/.venv, made in the README's
+  // "Hourly job" steps). Where our modules live and the type-check level are
+  // in pyrightconfig.json, which Pylance reads.
+  "python.defaultInterpreterPath": "${workspaceFolder}/jobs/.venv/bin/python",
+  "python.testing.pytestEnabled": true,
+  "python.testing.pytestArgs": ["jobs/tests"],
+
+  // Tailwind's @theme in app/globals.css is valid; VS Code's plain CSS
+  // checker just doesn't know it.
+  "css.lint.unknownAtRules": "ignore",
+
+  // No formatter is set up for this project (ESLint checks the code), so
+  // saving a file must not reformat it.
+  "editor.formatOnSave": false
+}

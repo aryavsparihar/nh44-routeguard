@@ -253,6 +253,7 @@ You need Node.js 24 and, for the risk job, Python 3.12.
 2. `cp .env.example .env.local` and fill in the values (comments in the file say where each comes from; [docs/runbook.md](docs/runbook.md) has the dashboard steps). With no keys at all the app still starts: public pages show "not set up" states and everyone is signed out.
 3. `npm run dev` and open http://localhost:3000.
 4. Optional: `node scripts/seed-demo.mts` (needs the secret keys) for the demo accounts and data.
+5. VS Code: `.vscode/settings.json` and `pyrightconfig.json` set the editor up (the project's TypeScript, the `jobs/.venv` Python, no reformat on save), so a fresh checkout shows no red lines: `npx tsc --noEmit`, `npm run lint` and Pylance's basic check all pass. If Python imports are still underlined, pick the interpreter once: Cmd+Shift+P → **Python: Select Interpreter** → `jobs/.venv`.
 
 ### Run the demo again (every time)
 

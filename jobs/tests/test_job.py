@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from pathlib import Path
+from typing import cast
 
 import httpx
 import pytest
@@ -62,6 +63,7 @@ def test_hex_files_missing_skips_quietly(tmp_path):
 
 def test_hex_path_with_tiny_fake_csv():
     hexes = read_hexes(FIXTURES / "hexdata")
+    assert hexes is not None
     assert [h.h3_index for h in hexes] == ["883d308abdfffff", "883d309521fffff", "883d30cb2bfffff"]
     assert [h.slope_deg for h in hexes] == [17.5, 50.0, None]
     zone_rows, hex_rows = run_risk.score_all(POINTS, fake_weather("z4_ramban"), CFG, T, T, set(), [], hexes)
@@ -177,7 +179,9 @@ def test_load_hexes_dry_run(capsys):
 def test_hex_rows_for_db_have_centre_and_nearest_point():
     from risk.hexes import hex_rows_for_db
 
-    rows = hex_rows_for_db(read_hexes(FIXTURES / "hexdata"), POINTS)
+    hexes = read_hexes(FIXTURES / "hexdata")
+    assert hexes is not None
+    rows = hex_rows_for_db(hexes, POINTS)
     by = {r["h3_index"]: r for r in rows}
     assert by["883d308abdfffff"]["weather_point_id"] == "z4_ramban"
     assert by["883d309521fffff"]["weather_point_id"] == "z5_banihal"
@@ -285,13 +289,13 @@ def test_read_history_asks_for_verified_non_demo_rows_only():
     from run_risk import read_history
 
     class FakeDb:
-        params = None
+        params: dict[str, str] = {}
 
         def select(self, table, params):
             assert table == "incidents"
             FakeDb.params = params
             return [{"zone_id": 4, "hazard_type": "landslide"}, {"zone_id": None, "hazard_type": "other"}]
 
-    assert read_history(FakeDb()) == {(4, "landslide")}
+    assert read_history(cast(Supabase, FakeDb())) == {(4, "landslide")}
     assert FakeDb.params["verified_by"] == "not.is.null"
     assert FakeDb.params["is_demo"] == "is.false"

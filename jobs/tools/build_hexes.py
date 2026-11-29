@@ -55,7 +55,7 @@ def corridor_cells(points: list[list[float]], starts: dict[str, float]) -> dict[
     cells: dict[str, int] = {}
     km = 0.0
     for a, b in zip(points, points[1:]):
-        seg = haversine_m(tuple(a), tuple(b))
+        seg = haversine_m((a[0], a[1]), (b[0], b[1]))
         steps = max(1, math.ceil(seg / 50))
         for i in range(steps):
             t = i / steps
@@ -120,7 +120,7 @@ def slopes(cells: list[str]) -> dict[str, float]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
 

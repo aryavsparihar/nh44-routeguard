@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Any
 
 from risk.config import HAZARDS, REPO_ROOT, load_config
-from risk.history import FORECASTS_FROM, Fetcher
+from risk.history import FORECASTS_FROM, Fetcher, PreviousRunsSource, WeatherSource
 from risk.openmeteo import WeatherFetchError
 from risk.scoring import build_row, pick_hazards
 from risk.triggers import all_triggers
@@ -159,7 +159,7 @@ def is_alarm(result: dict[str, Any]) -> bool:
 
 
 # --- per incident ----------------------------------------------------------------
-def check_incident(inc: Incident, points: list[dict[str, Any]], fetcher: Fetcher, cfg: dict[str, Any]) -> dict[str, Any]:
+def check_incident(inc: Incident, points: list[dict[str, Any]], fetcher: WeatherSource, cfg: dict[str, Any]) -> dict[str, Any]:
     zone_points = [p for p in points if p["zone_id"] == inc.zone_id]
     names = {p["id"]: p["name"] for p in zone_points}
     start, end = inc.day - timedelta(days=6), inc.day + timedelta(days=1)
@@ -173,7 +173,8 @@ def check_incident(inc: Incident, points: list[dict[str, Any]], fetcher: Fetcher
     else:
         out["on_the_day"] = None
 
-    out["forecast"] = {str(lead): None for lead in LEADS}
+    forecast: dict[str, Any] = {str(lead): None for lead in LEADS}
+    out["forecast"] = forecast
     if inc.day >= FORECASTS_FROM + timedelta(days=5):
         runs = {p["id"]: fetcher.previous_runs(p, start, end) for p in zone_points}
         for lead, days_before in LEADS.items():
@@ -183,8 +184,8 @@ def check_incident(inc: Incident, points: list[dict[str, Any]], fetcher: Fetcher
             except DataGapError:
                 continue
             if all(complete(v, inc.t) for v in views.values()):
-                out["forecast"][str(lead)] = _brief(score_zone(inc.zone_id, views, inc.t, lead, names, cfg), inc.hazard)
-    hits = [lead for lead in LEADS if (f := out["forecast"][str(lead)]) and f["hit"]]
+                forecast[str(lead)] = _brief(score_zone(inc.zone_id, views, inc.t, lead, names, cfg), inc.hazard)
+    hits = [lead for lead in LEADS if (f := forecast[str(lead)]) and f["hit"]]
     out["lead_time_h"] = max(hits) if hits else None
     return out
 
@@ -196,7 +197,7 @@ def _brief(r: dict[str, Any], hazard: str) -> dict[str, Any]:
 
 
 # --- false alarms ----------------------------------------------------------------
-def false_alarms(points: list[dict[str, Any]], incidents: list[Incident], fetcher: Fetcher,
+def false_alarms(points: list[dict[str, Any]], incidents: list[Incident], fetcher: PreviousRunsSource,
                  cfg: dict[str, Any], start: date, end: date) -> dict[str, Any]:
     """Alarm days per zone with the forecast from FA_LEAD_DAYS earlier, at 12:00 IST."""
     names = {p["id"]: p["name"] for p in points}
@@ -254,7 +255,7 @@ def last_full_month_end(today: date) -> date:
 
 
 def build_report(incidents: list[Incident], reason: str | None, points: list[dict[str, Any]],
-                 fetcher: Fetcher, cfg: dict[str, Any], today: date, preview: bool = False) -> dict[str, Any]:
+                 fetcher: WeatherSource | None, cfg: dict[str, Any], today: date, preview: bool = False) -> dict[str, Any]:
     base = {
         "preview_unverified": preview,
         "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
@@ -272,6 +273,7 @@ def build_report(incidents: list[Incident], reason: str | None, points: list[dic
     }
     if not incidents:
         return {"status": "not_run", "reason": reason, **base}
+    assert fetcher is not None, "a fetcher is needed once there are incidents"
     results = [check_incident(i, points, fetcher, cfg) for i in incidents]
     fa = false_alarms(points, incidents, fetcher, cfg, FORECASTS_FROM + timedelta(days=5), last_full_month_end(today))
     return {

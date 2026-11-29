@@ -16,7 +16,7 @@ from run_risk import load_points
 
 CFG = load_config()
 POINTS = load_points()
-HEXES = read_hexes(Path(__file__).parent / "fixtures" / "hexdata")
+HEXES = read_hexes(Path(__file__).parent / "fixtures" / "hexdata") or []
 T = datetime(2025, 4, 20, 6, tzinfo=timezone.utc)
 INCIDENT = {"id": "inc-2025-04-20-z4-flash_flood", "event_start_date": "2025-04-20", "zone_id": "4",
             "place": "Seri to Maroog, Ramban", "hazard_type": "flash_flood",
