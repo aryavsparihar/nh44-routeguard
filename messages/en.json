@@ -820,6 +820,14 @@
     "harvested": "Picked on",
     "eta": "Expected arrival (India time)",
     "lastSeen": "Last seen",
+    "late": "{hours, plural, =0 {Past the expected arrival} other {# h past the expected arrival}}",
+    "delayAtSave": "{delay} (advice when saved)",
+    "slots": {
+      "heading": "Who gets a rail or cold-store slot first",
+      "intro": "Lots still waiting (planned or holding), the most urgent first: the share of shelf life used by today times the value of the load. Shelf lives and prices are our starting values, not sourced figures. Advice only: the railway and the cold stores decide who gets a slot.",
+      "item": "{name}: {band} priority",
+      "days": "{days, plural, one {# day} other {# days}} since picking"
+    },
     "changeStatus": "Status",
     "assignDriver": "Driver",
     "saved": "Saved.",
@@ -1024,7 +1032,10 @@
       "unsupported": "This browser can't show alerts. On iPhone, add RouteGuard to the home screen first.",
       "notReady": "Alerts need the app's offline files. Reload the page and try again.",
       "notSetUp": "Alerts are not set up on this server yet.",
-      "error": "Could not change alerts. Check your connection and try again."
+      "error": "Could not change alerts. Check your connection and try again.",
+      "fromRoutes": "Pick the zones on my trucks' routes",
+      "fromRoutesDone": "Picked the zones on your trucks' routes: {zones}. Save to keep them.",
+      "fromRoutesNone": "None of your trucks is on the road or waiting to leave."
     },
     "aadhaar": {
       "heading": "Aadhaar QR check (optional)",
