@@ -262,15 +262,12 @@ To show RouteGuard as an installed app on a phone without deploying it. One-time
    ```bash
    npm run build && npm start
    ```
-2. Start the emulator (the Android SDK's `emulator` and `platform-tools` folders must be on your `PATH`):
+2. Start the phone, in a second terminal:
    ```bash
-   emulator -avd RouteGuard_Pixel -no-boot-anim
+   npm run demo:phone
    ```
-3. Once it has booted, point the emulator's `localhost:3000` at the laptop:
-   ```bash
-   adb reverse tcp:3000 tcp:3000
-   ```
-4. In the emulator's Chrome open `http://localhost:3000`, then menu (⋮) → **Add to Home screen** → **Install**.
+   It starts the emulator with software graphics (`-gpu swiftshader_indirect`; with the Mac's GPU the map is blank), restarts one already running with the wrong graphics, waits for it to boot, points its `localhost:3000` at the laptop (`adb reverse`) and checks the app answers. Safe to run again at any time.
+3. In the emulator's Chrome open `http://localhost:3000`, then menu (⋮) → **Add to Home screen** → **Install**.
 
 To show offline, airplane mode is not enough; also run `adb reverse --remove tcp:3000` (and `adb reverse tcp:3000 tcp:3000` to come back). Details in the guide.
 

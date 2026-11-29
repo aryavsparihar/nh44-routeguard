@@ -44,9 +44,9 @@ export PATH="$ANDROID_SDK_ROOT/emulator:$ANDROID_SDK_ROOT/platform-tools:$ANDROI
    ```
 2. Start the phone and connect it to the laptop:
    ```bash
-   emulator -avd RouteGuard_Pixel -no-boot-anim
-   adb reverse tcp:3000 tcp:3000
+   npm run demo:phone
    ```
+   This runs `scripts/demo/phone.sh`: `emulator -avd RouteGuard_Pixel -gpu swiftshader_indirect -no-boot-anim`, then `adb reverse tcp:3000 tcp:3000` once it has booted, and checks the graphics mode and that the app answers. **Always start it this way**, not with a bare `emulator -avd …`: Quick Boot resumes from a saved snapshot, and the snapshot keeps the graphics mode it was saved with, ignoring `config.ini`. A snapshot saved with the Mac's GPU (`host`) brings the blank map back. The `-gpu` flag wins; if an emulator is already running with `host` graphics, the script restarts it.
 3. In the emulator's Chrome open `http://localhost:3000`, then menu (⋮) →
    **Add to Home screen** → **Install** → **Add to home screen**. RouteGuard
    gets an icon and opens full screen with no address bar. (The small Chrome
