@@ -170,7 +170,7 @@ def test_old_csv_without_verification_gives_zero_and_a_reason(tmp_path):
     p = tmp_path / "incidents.csv"
     p.write_text("date,zone_id,place,hazard_type\n2019-05-09,4,Digdol,landslide\n")
     rows, reason = load_incidents(p)
-    assert rows == [] and "event_start_date" in reason
+    assert rows == [] and reason is not None and "event_start_date" in reason
 
 
 def test_only_verified_non_demo_rows_are_used(tmp_path):

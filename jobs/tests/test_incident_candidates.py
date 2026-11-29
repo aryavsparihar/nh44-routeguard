@@ -25,7 +25,8 @@ def rep(hazard: str, at: datetime, zone: int | None = 3, demo: bool = False) -> 
 def test_closure_pairs_with_next_reopening():
     cs = ic.closures([upd("b", "reopened", T0 + 30 * H), upd("a", "closure", T0)])
     assert len(cs) == 1
-    assert cs[0].zone_id == 3 and cs[0].opened.id == "a" and cs[0].reopened.id == "b"
+    assert cs[0].zone_id == 3 and cs[0].opened.id == "a"
+    assert cs[0].reopened is not None and cs[0].reopened.id == "b"
 
 
 def test_reopening_without_closure_is_ignored_and_open_closure_kept():

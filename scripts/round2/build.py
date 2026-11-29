@@ -66,8 +66,11 @@ def icon_sprite() -> str:
     parts = []
     for f in sorted(ICONS.glob("*.svg")):
         txt = f.read_text()
-        body = re.search(r"<svg[^>]*>(.*)</svg>", txt, re.S).group(1)
-        title = re.search(r"<title[^>]*>(.*?)</title>", txt).group(1)
+        svg = re.search(r"<svg[^>]*>(.*)</svg>", txt, re.S)
+        name = re.search(r"<title[^>]*>(.*?)</title>", txt)
+        if not svg or not name:
+            raise ValueError(f"{f.name}: needs an <svg> and a <title>")
+        body, title = svg.group(1), name.group(1)
         body = re.sub(r"<title[^>]*>.*?</title>", "", body)
         parts.append(f'<symbol id="i-{f.stem}" viewBox="0 0 24 24" data-title="{title}">{body}</symbol>')
     return '<svg width="0" height="0" style="position:absolute" aria-hidden="true">' + "".join(parts) + "</svg>"
@@ -143,7 +146,7 @@ FOOTER = ('<div style="font-family:Helvetica,Arial,sans-serif;font-size:8px;colo
 
 
 def export(drawio_files: dict[str, Path], doc_html: dict[str, Path], guides: dict[str, Path]) -> None:
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import sync_playwright  # pyright: ignore[reportMissingImports]  (installed in .venv-ux)
 
     with sync_playwright() as p:
         b = p.chromium.launch()
@@ -185,7 +188,7 @@ def main() -> int:
     no_export = "--no-export" in sys.argv
     if not no_export:
         try:
-            import playwright  # noqa: F401
+            import playwright  # noqa: F401  # pyright: ignore[reportMissingImports]
         except ImportError:
             venv = ROOT / ".venv-ux"
             if (venv / "bin/python").exists() and Path(sys.prefix).resolve() != venv.resolve() and not os.environ.get("RG_REEXEC"):

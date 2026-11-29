@@ -34,7 +34,7 @@ from typing import Any
 
 from backtest import EVENT_HOUR_UTC, INCIDENTS_CSV
 from risk.config import HAZARDS, REPO_ROOT, load_config
-from risk.history import Fetcher
+from risk.history import ArchiveSource, Fetcher
 from risk.hexes import read_hexes
 from risk.openmeteo import WeatherFetchError
 from run_risk import DATA_DIR, load_points, score_all
@@ -104,7 +104,7 @@ def hex_row(row: dict[str, Any], slope: float | None) -> dict[str, Any]:
     }
 
 
-def build_event(inc: dict[str, str], points: list[dict[str, Any]], hexes: list[Any], fetcher: Fetcher,
+def build_event(inc: dict[str, str], points: list[dict[str, Any]], hexes: list[Any], fetcher: ArchiveSource,
                 cfg: dict[str, Any]) -> dict[str, Any]:
     day = datetime.fromisoformat(inc["event_start_date"]).date()
     t = datetime(day.year, day.month, day.day, EVENT_HOUR_UTC, tzinfo=timezone.utc)

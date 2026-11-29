@@ -116,7 +116,8 @@ def check_row(r: dict[str, str], line, starts) -> list[str]:
     start, end = _date(r["event_start_date"]), r["event_end_date"]
     if not start:
         e.append("event_start_date: not a YYYY-MM-DD date")
-    if end and (not _date(end) or (start and _date(end) < start)):
+    end_day = _date(end) if end else None
+    if end and (not end_day or (start and end_day < start)):
         e.append("event_end_date: not a date, or before event_start_date")
     published = _date(r["source_published_date"])
     if not published:
@@ -235,7 +236,8 @@ def main(argv: list[str]) -> int:
     header, rows = read(inc_path)
     errors = validate_incidents(rows, header, line, starts)
     if unv_path.exists():
-        errors += validate_unverified(*reversed(read(unv_path)))
+        unv_header, unv_rows = read(unv_path)
+        errors += validate_unverified(unv_rows, unv_header)
     for msg in errors:
         print(msg)
     verified = sum(1 for r in rows if r.get("verified_by"))

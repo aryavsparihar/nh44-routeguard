@@ -21,7 +21,7 @@ import json
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Protocol
 
 import httpx
 
@@ -133,6 +133,19 @@ def get_json(url: str, params: dict[str, Any], client: httpx.Client | None = Non
     finally:
         if own:
             client.close()
+
+
+# What the backtest and replays need from a fetcher: Fetcher below, or a test's fake.
+class ArchiveSource(Protocol):
+    def archive(self, point: dict[str, Any], start: date, end: date) -> Series: ...
+
+
+class PreviousRunsSource(Protocol):
+    def previous_runs(self, point: dict[str, Any], start: date, end: date) -> dict[int, Series]: ...
+
+
+class WeatherSource(ArchiveSource, PreviousRunsSource, Protocol):
+    pass
 
 
 class Fetcher:

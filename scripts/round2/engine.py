@@ -173,7 +173,7 @@ def polyline(d: Diagram, e: Edge) -> list[tuple[float, float]]:
 
 def waypoints(d: Diagram, e: Edge) -> list[tuple[float, float]]:
     if e.pts is not None:
-        return [tuple(p) for p in e.pts]
+        return [(float(p[0]), float(p[1])) for p in e.pts]
     s, t = d.node(e.src), d.node(e.tgt)
     x0, y0, _, _ = port(d, s, *e.exit)
     x1, y1, _, _ = port(d, t, *e.entry)

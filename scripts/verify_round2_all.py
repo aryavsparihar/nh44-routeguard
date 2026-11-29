@@ -251,8 +251,12 @@ def load_drawio() -> list[Page]:
             continue
         if model.get("gridSize") != "10" or model.get("grid") != "1":
             err(f"{pg.name}: grid must be on with gridSize=10")
-        for c in model.find("root"):
-            cid = c.get("id")
+        root = model.find("root")
+        if root is None:
+            err(f"{pg.name}: diagram has no root")
+            continue
+        for c in root:
+            cid = c.get("id") or ""
             if cid in all_ids:
                 err(f"{pg.name}: duplicate mxCell id {cid!r} (also on {all_ids[cid]})")
             all_ids[cid] = pg.name
@@ -666,7 +670,7 @@ def check2_icons() -> None:
                     err(f"icon {f.name}: path value {num} is outside the 24 px box")
         for el in r.iter():
             for k in ("cx", "cy", "x", "y"):
-                if k in el.attrib and not (0 <= float(el.get(k)) <= 24):
+                if k in el.attrib and not (0 <= float(el.attrib[k]) <= 24):
                     err(f"icon {f.name}: {k}={el.get(k)} is outside the 24 px box")
 
 
@@ -847,7 +851,7 @@ def check4_plugin(tok: dict) -> None:
 # =============================================================== check 5 + browser parts of 2/3 and 1
 
 def browser_checks(pages: list[Page]) -> None:
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import sync_playwright  # pyright: ignore[reportMissingImports]  (installed in .venv-ux)
 
     SHOTS.mkdir(parents=True, exist_ok=True)
     for old in SHOTS.glob("*.png"):
@@ -1050,7 +1054,7 @@ def main() -> int:
     need_browser = not args.no_browser and args.only in (None, "browser")
     if need_browser:
         try:
-            import playwright  # noqa: F401
+            import playwright  # noqa: F401  # pyright: ignore[reportMissingImports]
         except ImportError:
             venv = ROOT / ".venv-ux/bin/python"
             if venv.exists() and Path(sys.prefix).resolve() != (ROOT / ".venv-ux").resolve() and not os.environ.get("RG_REEXEC"):
