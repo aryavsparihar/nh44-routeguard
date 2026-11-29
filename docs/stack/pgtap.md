@@ -24,7 +24,7 @@ select is(
 | Path | What it holds |
 | --- | --- |
 | `supabase/migrations/20261124160000_enable_pgtap.sql` | Turns pgTAP on |
-| `supabase/tests/rls.test.sql` | All the tests: **243** on 26 Nov 2026 |
+| `supabase/tests/rls.test.sql` | All the tests: **259** on 29 Nov 2026 |
 | `scripts/db/rls-test.sh` | Runs them on the hosted project without Docker |
 
 ## How it works in RouteGuard

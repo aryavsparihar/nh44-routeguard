@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/src/i18n/routing";
+import { closedZones, type UpdateLike } from "@/src/shared/closures";
 import { decide, type Advice, type Decision, type Lot, type RoadStatus, type TruckType } from "@/src/shared/decide";
 import { formatDayTime, isolate } from "@/src/shared/format";
 import { ASSUMPTIONS, DESTINATIONS, VARIETIES, type Destination, type Variety } from "@/src/shared/priority";
@@ -54,13 +55,20 @@ export function AdvisorScreen() {
     Promise.all([
       getJson<ApiList<RiskRow, RiskMeta>>("/api/v1/risk"),
       getJson<ApiList<RoadRow>>("/api/v1/road-status"),
+      // No copy of the updates must not cost the offline answer: then no
+      // closure is known, as before this check existed.
+      getJson<ApiList<UpdateLike>>("/api/v1/official-updates").catch(() => ({ data: [] as UpdateLike[] })),
     ]).then(
-      ([risk, road]) => {
+      ([risk, road, updates]) => {
         const state = (item: string) => road.data.find((r) => r.item === item)?.state ?? "unknown";
         saved.current = {
           rows: risk.data,
           run_at: risk.meta.run_at,
-          road: { mughal_road: state("mughal_road"), rail_parcel: state("rail_parcel") },
+          road: {
+            mughal_road: state("mughal_road"),
+            rail_parcel: state("rail_parcel"),
+            nh44_closed: closedZones(updates.data),
+          },
         };
       },
       () => {}, // offline on arrival: the service worker's copy is used, if any

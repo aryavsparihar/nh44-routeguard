@@ -16,6 +16,8 @@ const riskService = vi.hoisted(() => ({ getLatestRun: vi.fn() }));
 vi.mock("@/src/server/risk/risk.service", () => riskService);
 const roadRepo = vi.hoisted(() => ({ listRoadStatus: vi.fn() }));
 vi.mock("@/src/server/road-status/road-status.repository", () => roadRepo);
+const updatesRepo = vi.hoisted(() => ({ listActiveUpdates: vi.fn() }));
+vi.mock("@/src/server/official-updates/official-updates.repository", () => updatesRepo);
 
 const { POST: advice, GET: adviceGet } = (await import("@/src/server/routes")).routeAt("/api/v1/advice");
 const { GET: roadStatus } = (await import("@/src/server/routes")).routeAt("/api/v1/road-status");
@@ -60,6 +62,7 @@ beforeEach(() => {
     { item: "mughal_road", state: "open", source_url: "https://example.org/tcu", updated_at: RUN_AT },
     { item: "rail_parcel", state: "unknown", source_url: null, updated_at: RUN_AT },
   ]);
+  updatesRepo.listActiveUpdates.mockResolvedValue([]);
 });
 
 describe("POST /api/v1/advice", () => {
@@ -73,8 +76,27 @@ describe("POST /api/v1/advice", () => {
     const res = await advice(post(lot), noParams);
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
-    const local = decide(lot, { rows: risk, run_at: RUN_AT.toISOString() }, { mughal_road: "open", rail_parcel: "unknown" });
+    const local = decide(lot, { rows: risk, run_at: RUN_AT.toISOString() }, {
+      mughal_road: "open",
+      rail_parcel: "unknown",
+      nh44_closed: [],
+    });
     expect((await res.json()).data).toEqual(JSON.parse(JSON.stringify(local)));
+  });
+
+  it("holds the lot while a police or TCU closure is in force on the route, as the phone does", async () => {
+    const risk = rows({});
+    riskService.getLatestRun.mockResolvedValue({ runAt: RUN_AT, modelVersion: "rules-v0.1", rows: risk });
+    updatesRepo.listActiveUpdates.mockResolvedValue([{ zone_id: 2, kind: "closure", issued_at: RUN_AT }]);
+    const res = await advice(post(lot), noParams);
+    const body = (await res.json()).data;
+    expect(body).toMatchObject({ decision: "HOLD", reason_code: "hold_closed", reason_params: { zone: 2 } });
+    const local = decide(lot, { rows: risk, run_at: RUN_AT.toISOString() }, {
+      mughal_road: "open",
+      rail_parcel: "unknown",
+      nh44_closed: [2],
+    });
+    expect(body).toEqual(JSON.parse(JSON.stringify(local)));
   });
 
   it.each([

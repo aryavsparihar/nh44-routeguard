@@ -83,4 +83,21 @@ describe("decide", () => {
   it("HOLDs when there are no scores, rather than saying it is safe", () => {
     expect(decide(lot, { rows: [], run_at: null }, unknown)).toMatchObject({ decision: "HOLD", notes: ["no_scores"] });
   });
+
+  it("never says SEND while a police or TCU closure is in force on the route", () => {
+    expect(decide(lot, run(), { ...unknown, nh44_closed: [2] })).toMatchObject({
+      decision: "HOLD",
+      reason_code: "hold_closed",
+      reason_params: { zone: 2 },
+      delay_code: "hold",
+    });
+    // A closure off the route changes nothing.
+    expect(decide({ ...lot, destination: "parimpora" }, run(), { ...unknown, nh44_closed: [2] }).decision).toBe("SEND");
+    expect(decide(lot, run(), { ...unknown, nh44_closed: [] }).decision).toBe("SEND");
+  });
+
+  it("keeps a weather answer that already avoids the road when a zone is closed", () => {
+    const light = { ...lot, truck_type: "light" as const };
+    expect(decide(light, run({ 4: { 12: 0.5 } }), { ...allOpen, nh44_closed: [4] }).decision).toBe("DIVERT");
+  });
 });
