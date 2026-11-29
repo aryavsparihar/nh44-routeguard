@@ -73,7 +73,7 @@ job (a GitHub Actions secret); the app never holds it.
 | `/strip` | The 48-hour view: every zone at 0, 12, 24 and 48 hours. |
 | `/advisor` | SEND / HOLD / RAIL / DIVERT advice for a lot of apples, with the reason and the assumptions. Works offline. |
 | `/report/new` | Post a road report: hazard, location, optional photo, note. Works offline through the outbox. |
-| `/board` | Agents: their trucks, live positions (opt-in, rounded), drivers, invites and vouching. |
+| `/board` | Agents: their trucks, live positions (opt-in, rounded), ETA, last seen and delay, drivers, invites and vouching. Everyone with lots: the order for rail and cold-store slots by priority. |
 | `/me` | Account, role request with the terms checkbox, verification (agent vouch or Aadhaar Secure QR), alerts on/off, sign out, delete account. |
 | `/admin/*` | TCU: approvals, users and roles, official updates, road reports (moderation), road and rail status, audit log, failed jobs, overview. |
 | `/backtest`, `/status` | How well the model did on past closures; system status. |
@@ -283,7 +283,7 @@ Details: [offline.md](offline.md).
 
 | Tool | What it checks (count on 29 Nov 2026) |
 |---|---|
-| Vitest 5.1 | 747 tests: routes through the real entry point, schemas, advice rules, worker, photo cleaning, rate limits |
+| Vitest 5.1 | 756 tests: routes through the real entry point, schemas, advice rules, worker, photo cleaning, rate limits |
 | pgTAP | 259 database checks against the real database, rolled back: RLS, functions, storage, queue |
 | Playwright | 43 phone-size tests (signed-out, and signed-in with test accounts) |
 | pytest | The risk job, scoring and backtest |

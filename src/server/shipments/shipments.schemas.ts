@@ -3,6 +3,7 @@
 // future and at most 120 days ago, truck numbers normalised.
 import { z } from "zod";
 import { cleanText, truckNumber } from "@/src/server/schemas/common";
+import { daysSincePicking } from "@/src/shared/days";
 import { DESTINATIONS, VARIETIES } from "@/src/shared/priority";
 
 export const SHIPMENT_STATUSES = ["planned", "holding", "moving", "stuck", "on_rail", "diverted", "delivered"] as const;
@@ -13,18 +14,8 @@ export const shipmentId = z.uuid();
 // A Clerk user id, as the API and database store it.
 export const userId = z.string().regex(/^user_[A-Za-z0-9]{6,60}$/, "Not a user id.");
 
-const DAY_MS = 86_400_000;
-const IST_OFFSET_MS = 330 * 60_000;
-
-// Today's date in India, as YYYY-MM-DD.
-export function istToday(now = new Date()): string {
-  return new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
-}
-
-// Whole days from the harvest date to today (India time).
-export function daysSincePicking(harvestDate: string, now = new Date()): number {
-  return Math.round((Date.parse(istToday(now)) - Date.parse(harvestDate)) / DAY_MS);
-}
+// Shared with the board, which works out today's priority on the phone.
+export { daysSincePicking, istToday } from "@/src/shared/days";
 
 const harvestDate = z.iso
   .date("Use a date like 2026-11-20.")

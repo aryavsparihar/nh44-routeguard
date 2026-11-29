@@ -6,6 +6,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import type { Locale } from "@/src/i18n/routing";
 import type { AgentInvite, FleetDriver, Shipment, ShipmentStatus } from "@/src/shared/api-types";
 import type { Decision } from "@/src/shared/decide";
+import { shipmentDelay, slotOrder } from "@/src/shared/board-plan";
 import { formatDayTime, formatTime, isolate } from "@/src/shared/format";
 import type { RiskMeta, RiskRow } from "@/src/shared/risk";
 import { truckRisk, truckZones } from "@/src/shared/truck-risk";
@@ -103,15 +104,55 @@ function BoardBody({
           <ul className="flex flex-col gap-3">
             {list.value.map((s) => (
               <li key={s.id}>
-                <ShipmentCard shipment={s} role={role} drivers={fleet} riskRows={riskRows} onChanged={reload} />
+                <ShipmentCard shipment={s} role={role} drivers={fleet} riskRows={riskRows} now={now} onChanged={reload} />
               </li>
             ))}
           </ul>
         )}
       </section>
 
+      {list.state === "ready" && role !== "driver" && now > 0 && <SlotOrder shipments={list.value} now={now} />}
+
       {children}
     </div>
+  );
+}
+
+// Waiting lots in the order they should get a rail or cold-store slot
+// (PPT slides 13 and 17: "rail and CA slots go to the lots that would spoil
+// first"). Worked out on the phone from today's date, so it updates as the
+// fruit ages; nothing is stored.
+function SlotOrder({ shipments, now }: { shipments: Shipment[]; now: number }) {
+  const t = useTranslations("board.slots");
+  const ta = useTranslations("advice");
+  const ranked = slotOrder(shipments, new Date(now));
+  if (ranked.length === 0) return null;
+  return (
+    <section aria-labelledby="board-slots" className="flex flex-col gap-2">
+      <h2 id="board-slots" className="text-xl font-bold">
+        {t("heading")}
+      </h2>
+      <p className="text-sm text-secondary">{t("intro")}</p>
+      <ol className="flex list-decimal flex-col gap-2 ps-6">
+        {ranked.map(({ shipment: s, priority: p, days }) => {
+          const variety = ASSUMPTIONS.varieties[s.variety as Variety]?.name ?? s.variety;
+          return (
+            <li key={s.id} data-slot={s.id}>
+              <span className="font-bold">
+                {t("item", {
+                  name: s.truck_number ? isolate(s.truck_number) : variety,
+                  band: ta(`band.${p.band}`),
+                })}
+              </span>
+              <span className="block text-sm">
+                {t("days", { days })} ·{" "}
+                {ta("priorityInputs", { pct: isolate(Math.round(p.shelf_used * 100)), value: isolate(p.value_lakh.toFixed(1)) })}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 
@@ -138,12 +179,14 @@ function ShipmentCard({
   role,
   drivers,
   riskRows,
+  now,
   onChanged,
 }: {
   shipment: Shipment;
   role: BoardRole;
   drivers: FleetDriver[];
   riskRows: RiskRow[];
+  now: number;
   onChanged: () => void;
 }) {
   const t = useTranslations("board");
@@ -156,6 +199,9 @@ function ShipmentCard({
   const variety = ASSUMPTIONS.varieties[s.variety as Variety]?.name ?? s.variety;
   const destination = ASSUMPTIONS.destinations[s.destination as Destination]?.name ?? s.destination;
   const decision = s.advice?.decision;
+  // Feature 6's "delay". Before the clock is read (now is 0 on the first
+  // render) no ETA counts as passed, so only the saved advice's delay shows.
+  const delay = shipmentDelay(s, now);
 
   async function patch(change: Record<string, unknown>) {
     setBusy(true);
@@ -263,6 +309,16 @@ function ShipmentCard({
                   </bdi>
                 </>
               )}
+            </dd>
+          </div>
+        )}
+        {delay && (
+          <div>
+            <dt className="inline text-secondary">{ta("delayLabel")}: </dt>
+            <dd className="inline" data-delay={delay.kind}>
+              {delay.kind === "late"
+                ? t("late", { hours: delay.hours })
+                : t("delayAtSave", { delay: ta(`delay.${delay.code}`, { hours: delay.hours ?? 0 }) })}
             </dd>
           </div>
         )}

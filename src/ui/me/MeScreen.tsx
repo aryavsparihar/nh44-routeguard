@@ -60,7 +60,12 @@ export function MeScreen({ pushKey = null, aadhaar = false }: { pushKey?: string
       {profile.onboarded && approved && aadhaar && (profile.role === "driver" || profile.role === "agent") && (
         <AadhaarCard me={profile} onVerified={refresh} />
       )}
-      {profile.onboarded && <AlertsCard publicKey={pushKey} />}
+      {profile.onboarded && (
+        <AlertsCard
+          publicKey={pushKey}
+          hasBoard={approved && (profile.role === "agent" || profile.role === "driver" || profile.role === "grower" || profile.role === "trader")}
+        />
+      )}
       <Account me={profile} />
     </div>
   );
