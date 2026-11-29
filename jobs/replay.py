@@ -48,6 +48,7 @@ EVENTS = (
     "inc-2026-01-23-z5-snow_ice",  # heavy snow, Navyug Tunnel (Banihal)
     "inc-2026-04-06-z4-landslide",  # rain, landslides at Digdol and Banihal
     "inc-2025-04-20-z4-flash_flood",  # cloudburst, Seri to Maroog (Ramban)
+    "inc-2025-08-26-z2-landslide",  # rain, start of the 14-day Aug-Sep 2025 closure (Jakheni-Chenani)
 )
 
 FORMAT = 1  # add 1 when the shape of replays.json changes
