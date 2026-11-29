@@ -21,6 +21,7 @@ import {
   type Horizon,
   type Level,
 } from "@/src/shared/risk";
+import { closedZones } from "@/src/shared/closures";
 import { useApi, type ApiList } from "@/src/ui/api";
 import { Icon, type IconName } from "@/src/ui/icons";
 import { DepartureRibbon } from "./DepartureRibbon";
@@ -296,7 +297,10 @@ export function RiskScreen({ segments, bounds }: { segments: CorridorSegment[]; 
             <ZoneList rows={rows} names={risk.names} hazard={hazard} />
           </section>
           {gaps && <ModelGaps gaps={gaps} zoneName={(z) => risk.names[z] ?? ""} onShow={showCell} />}
-          <DepartureRibbon replayId={replayInfo ? replayInfo.id : null} />
+          <DepartureRibbon
+            replayId={replayInfo ? replayInfo.id : null}
+            closed={!replayInfo && updates.state === "ready" ? closedZones(updates.value.data) : []}
+          />
         </>
       )}
 

@@ -242,6 +242,7 @@
       "clear": "{when}: no high or medium cells on the way.",
       "unknown": "{count} cells reached after 48 h have no scores yet.",
       "fewest": "Fewest high cells: {when}. Advice only: check with TCU before you go.",
+      "closed": "{count, plural, one {Police or TCU say NH-44 is closed in zone {zones}.} other {Police or TCU say NH-44 is closed in zones {zones}.}} The lines below are only about the weather: check that the road has reopened before you leave.",
       "srinagar": "Srinagar",
       "jammu": "Jammu",
       "svgLabel": "Risk along NH-44 for the next 48 hours, with five departure times. The same results are listed below.",
@@ -411,6 +412,7 @@
     "reason": {
       "send_low": "{zones, plural, one {The zone on your route stays low for the next 24 h.} other {All # zones on your route stay low for the next 24 h.}} Leave in the next 12 h.",
       "hold_medium": "Zone {zone} is medium {when}. Wait {hours} h and check again before loading.",
+      "hold_closed": "Police or TCU say zone {zone} is closed. Hold the lot and check again in {hours} h for a reopening before loading.",
       "divert_mughal": "Zone {zone} is medium {when}. A light truck can take Mughal Road (Shopian to Bufliaz) instead; TCU has marked it open.",
       "rail_high": "The road stays high in zone {zones} in 24 h and in 48 h, and this fruit has used {pct}% of its shelf life. Book a Budgam–Delhi parcel train slot.",
       "divert_store_valley": "Zone {zone} is high {when}. Keep the lot in a cold store in the valley until it clears.",

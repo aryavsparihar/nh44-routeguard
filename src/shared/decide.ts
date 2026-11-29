@@ -27,14 +27,17 @@ export type Lot = {
 };
 
 // mughal_road: open = light trucks may use it now. rail_parcel: open = the
-// Budgam–Delhi parcel train is running and taking bookings.
-export type RoadStatus = { mughal_road: RoadState; rail_parcel: RoadState };
+// Budgam–Delhi parcel train is running and taking bookings. nh44_closed: the
+// zones a police or TCU closure in force says are shut (src/shared/closures.ts);
+// missing means none.
+export type RoadStatus = { mughal_road: RoadState; rail_parcel: RoadState; nh44_closed?: number[] };
 
 export type Advice = {
   decision: Decision;
   reason_code:
     | "send_low"
     | "hold_medium"
+    | "hold_closed"
     | "divert_mughal"
     | "rail_high"
     | "divert_store_valley"
@@ -107,6 +110,20 @@ export function decide(
   const at = { zone: worst.zone, horizon: worst.horizon };
 
   if (worst.level === "low") {
+    // Low weather risk, but police or TCU say a zone on the route is shut:
+    // don't send into a closed road. Hold and check again for a reopening.
+    const closed = dest.zones.find((z) => road.nh44_closed?.includes(z));
+    if (closed !== undefined) {
+      return {
+        ...base,
+        decision: "HOLD",
+        reason_code: "hold_closed",
+        reason_params: { zone: closed },
+        delay_code: "hold",
+        delay_hours: ASSUMPTIONS.hold_hours,
+        notes,
+      };
+    }
     return {
       ...base,
       decision: "SEND",

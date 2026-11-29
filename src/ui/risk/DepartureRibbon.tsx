@@ -50,7 +50,10 @@ function useAllHorizons(replayId: string | null) {
 // "When to leave": the road's H3 cells in order (Srinagar → Jammu) against
 // the next 48 hours, with a line for each departure time and one sentence of
 // result for each (src/shared/departure.ts).
-export function DepartureRibbon({ replayId }: { replayId: string | null }) {
+// `closed`: zones a police or TCU closure in force says are shut (live map
+// only). The lines below are about the weather; this says the road itself is
+// shut, so "Leave now" never stands alone while it is.
+export function DepartureRibbon({ replayId, closed = [] }: { replayId: string | null; closed?: number[] }) {
   const t = useTranslations("risk.ribbon");
   const all = useAllHorizons(replayId);
 
@@ -115,6 +118,11 @@ export function DepartureRibbon({ replayId }: { replayId: string | null }) {
           <span>{t("hours", { hours: LAST_HOUR })}</span>
         </div>
       </div>
+      {closed.length > 0 && (
+        <p role="note" className="rounded-md border border-border-strong bg-surface p-2 font-bold">
+          {t("closed", { count: closed.length, zones: closed.join(", ") })}
+        </p>
+      )}
       <ul className="flex flex-col gap-1 text-sm">
         {plans.map((p) => (
           <li key={p.depart} className={best.some((b) => b.depart === p.depart) ? "font-bold" : undefined}>
