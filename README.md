@@ -254,22 +254,43 @@ You need Node.js 24 and, for the risk job, Python 3.12.
 3. `npm run dev` and open http://localhost:3000.
 4. Optional: `node scripts/seed-demo.mts` (needs the secret keys) for the demo accounts and data.
 
-### Show it on an Android emulator
+### Run the demo again (every time)
 
-To show RouteGuard as an installed app on a phone without deploying it. One-time setup (Android SDK, the `RouteGuard_Pixel` emulator, GPU setting): [docs/demo/emulator.md](docs/demo/emulator.md).
+Do this before every demo or practice run, from the project folder. One-time emulator setup (Android SDK, the `RouteGuard_Pixel` emulator): [docs/demo/emulator.md](docs/demo/emulator.md). The full checklist with who says what: [docs/demo-script.md](docs/demo-script.md).
 
-1. Production build (the service worker only runs in one):
+1. **Get the latest code** (skip if nothing changed):
+   ```bash
+   git pull && npm install
+   ```
+2. **Terminal 1: start the app.** First stop any old one: press Ctrl+C in its terminal (if port 3000 is still busy, `lsof -ti tcp:3000 | xargs kill`). Then a production build, because offline mode and installing only work in one (not with `npm run dev`):
    ```bash
    npm run build && npm start
    ```
-2. Start the phone, in a second terminal:
+3. **Terminal 2: start the phone.**
    ```bash
    npm run demo:phone
    ```
-   It starts the emulator with software graphics (`-gpu swiftshader_indirect`; with the Mac's GPU the map is blank), restarts one already running with the wrong graphics, waits for it to boot, points its `localhost:3000` at the laptop (`adb reverse`) and checks the app answers. Safe to run again at any time.
-3. In the emulator's Chrome open `http://localhost:3000`, then menu (⋮) → **Add to Home screen** → **Install**.
+   Every line should start with ✓. It starts the emulator with software graphics (`-gpu swiftshader_indirect`; with the Mac's GPU the map is blank), restarts one already running with the wrong graphics, waits for it to boot, points its `localhost:3000` at the laptop (`adb reverse`) and checks the app answers. Safe to run again at any time, for example after the emulator was closed. Don't start it with a bare `emulator -avd …`: its saved Quick Boot state can bring the blank map back.
+4. **Fresh demo data, within 2 hours of presenting** (demo reports expire like real ones; needs the secret keys):
+   ```bash
+   node scripts/seed-demo.mts
+   ```
+5. **Check everything** (it only reads; every line must say PASS):
+   ```bash
+   node scripts/demo-check.mjs http://localhost:3000
+   ```
+6. **On the emulator:** open RouteGuard from the home screen icon. If the icon is gone: Chrome → `http://localhost:3000` → menu (⋮) → **Add to Home screen** → **Install**. Scroll the map once so its tiles are saved for offline. Sign in with a demo account above (code `424242`) if you'll show the board or `/me`.
 
-To show offline, airplane mode is not enough; also run `adb reverse --remove tcp:3000` (and `adb reverse tcp:3000 tcp:3000` to come back). Details in the guide.
+**Show offline** (airplane mode alone is not enough, because `adb reverse` goes over the emulator's own cable):
+```bash
+adb shell cmd connectivity airplane-mode enable && adb reverse --remove tcp:3000
+```
+**Back online:**
+```bash
+adb shell cmd connectivity airplane-mode disable && adb reverse tcp:3000 tcp:3000
+```
+
+**When you're done:** `adb emu kill` closes the emulator; Ctrl+C in terminal 1 stops the app.
 
 ### Changing the database
 
