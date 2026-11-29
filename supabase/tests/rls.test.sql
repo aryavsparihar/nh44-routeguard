@@ -12,7 +12,7 @@
 
 begin;
 
-select plan(248);
+select plan(259);
 
 -- ===========================================================================
 -- Fixtures (as the owner, so RLS doesn't apply)
@@ -752,6 +752,44 @@ select is((select count(*) from public.audit_log where action in ('driver.joined
 select is((select count(*) from pg_publication_tables where pubname = 'supabase_realtime'
            and schemaname = 'public' and tablename = 'shipments'), 1::bigint,
   'shipments changes are published to Realtime');
+
+-- Truck positions only for the shipment's agent and driver
+-- (20261129020000_hide_truck_positions.sql). S1 has a position from above.
+select is(has_column_privilege('authenticated', 'public.shipments', 'last_location', 'select'), false,
+  'positions: a user token cannot read last_location (so Realtime leaves it out of every event)');
+select is_empty(
+  $$ select a.attname from pg_attribute a
+     where a.attrelid = 'public.shipments'::regclass and a.attnum > 0 and not a.attisdropped
+       and a.attname <> 'last_location'
+       and not has_column_privilege('authenticated', 'public.shipments', a.attname, 'select') $$,
+  'positions: every other shipments column is readable (a new column needs its grant)');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "user_testadmin", "role": "authenticated", "metadata": {"role": "admin"}}';
+select throws_ok($$ select last_location from public.shipments $$, '42501', null::text,
+  'positions: TCU cannot read last_location');
+select is((select count(*) from public.shipments where id in ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a2')), 2::bigint,
+  'positions: TCU still reads every shipment row (read-only board)');
+select is((select count(*) from private.my_truck_positions(array['00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a2']::uuid[])), 0::bigint,
+  'positions: TCU gets no position from the function');
+set local request.jwt.claims = '{"sub": "user_testagent", "role": "authenticated", "metadata": {"role": "agent"}}';
+select throws_ok($$ select last_location from public.shipments $$, '42501', null::text,
+  'positions: an agent cannot read last_location directly either');
+select is((select lat || ',' || lng from private.my_truck_positions(array['00000000-0000-4000-8000-0000000000a1']::uuid[])), '33.24,75.19',
+  'positions: the owner agent gets their truck''s position');
+set local request.jwt.claims = '{"sub": "user_testdriver", "role": "authenticated", "metadata": {"role": "driver"}}';
+select is((select lat || ',' || lng from private.my_truck_positions(array['00000000-0000-4000-8000-0000000000a1']::uuid[])), '33.24,75.19',
+  'positions: the assigned driver gets their own position');
+set local request.jwt.claims = '{"sub": "user_testgrower", "role": "authenticated", "metadata": {"role": "grower"}}';
+select is((select count(*) from private.my_truck_positions(array['00000000-0000-4000-8000-0000000000a1']::uuid[])), 0::bigint,
+  'positions: the grower who saved the lot gets none');
+set local request.jwt.claims = '{"sub": "user_testagent2", "role": "authenticated", "metadata": {"role": "agent"}}';
+select is((select count(*) from private.my_truck_positions(array['00000000-0000-4000-8000-0000000000a1']::uuid[])), 0::bigint,
+  'positions: another agent gets none');
+set local role anon;
+set local request.jwt.claims = '{}';
+select throws_ok($$ select * from private.my_truck_positions(array['00000000-0000-4000-8000-0000000000a1']::uuid[]) $$, '42501', null::text,
+  'positions: signed out cannot call the function');
+set local role postgres;
 
 -- Location retention (20261125190000_location_retention.sql)
 set local role authenticated;
