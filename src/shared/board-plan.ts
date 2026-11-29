@@ -25,15 +25,21 @@ export type Delay =
   | { kind: "advice"; code: Advice["delay_code"]; hours: number | null }
   | null;
 
+// The saved advice still describes the trip only while the truck follows
+// that plan. Once it is stuck, on the rail or diverted, "no delay expected"
+// from before it left would contradict its status, so only the ETA counts.
+const ON_PLAN: ReadonlySet<Shipment["status"]> = new Set(["planned", "holding", "moving"]);
+
 // Nothing for a delivered truck, or one with neither an ETA in the past nor
-// saved advice.
+// saved advice that still applies.
 export function shipmentDelay(s: Pick<Shipment, "status" | "eta" | "advice">, now: number): Delay {
   if (s.status === "delivered") return null;
   if (s.eta) {
     const late = now - Date.parse(s.eta);
     if (Number.isFinite(late) && late > 0) return { kind: "late", hours: Math.floor(late / HOUR_MS) };
   }
-  if (s.advice?.delay_code) return { kind: "advice", code: s.advice.delay_code, hours: s.advice.delay_hours ?? null };
+  if (ON_PLAN.has(s.status) && s.advice?.delay_code)
+    return { kind: "advice", code: s.advice.delay_code, hours: s.advice.delay_hours ?? null };
   return null;
 }
 

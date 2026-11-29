@@ -53,6 +53,13 @@ describe("shipmentDelay", () => {
     expect(shipmentDelay(ship({ status: "delivered", eta: "2026-11-28T00:00:00Z", advice: holdAdvice }), NOW)).toBeNull();
     expect(shipmentDelay(ship({}), NOW)).toBeNull();
   });
+
+  it("doesn't repeat the saved advice once the truck is stuck, on the rail or diverted", () => {
+    for (const status of ["stuck", "on_rail", "diverted"] as const) {
+      expect(shipmentDelay(ship({ status, advice: holdAdvice }), NOW)).toBeNull();
+    }
+    expect(shipmentDelay(ship({ status: "moving", advice: holdAdvice }), NOW)).toMatchObject({ kind: "advice" });
+  });
 });
 
 describe("slotOrder", () => {
