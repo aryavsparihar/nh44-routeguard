@@ -20,7 +20,7 @@ Playwright (`@playwright/test` 1.65) is a tool that controls a browser from a te
 | `e2e/signed-in.spec.ts` | Signed-in flows with Clerk test accounts, e.g. "a new driver waits for TCU, TCU approves, and the driver's role works" |
 | `e2e/global-setup.ts` | Gets a Clerk testing token for signed-in runs (`E2E_DB=1`) |
 
-On 26 Nov 2026: **12 tests per phone size**, plus **7 signed-in tests**.
+On 29 Nov 2026: **13 tests per phone size** (10 without keys), plus **17 signed-in tests** (8 flows and 9 demo-walk checks).
 
 ## How it works in RouteGuard
 

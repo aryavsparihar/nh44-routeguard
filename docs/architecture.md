@@ -60,7 +60,7 @@ job (a GitHub Actions secret); the app never holds it.
 |---|---|
 | Next.js 16.4.6 (App Router) | Pages under `app/[locale]/`. Builds as `standalone` for Docker. |
 | React 19.3 | Every screen. Interactive parts are client components in `src/ui/`. |
-| next-intl 4.15 | English, Hindi and Urdu, chosen by the `rg_lang` cookie (never in the URL). Text in `messages/{en,hi,ur}.json`, 925 keys each; CI fails if the files differ. Urdu is right-to-left. |
+| next-intl 4.15 | English, Hindi and Urdu, chosen by the `rg_lang` cookie (never in the URL). Text in `messages/{en,hi,ur}.json`, 939 keys each; CI fails if the files differ. Urdu is right-to-left. |
 | Tailwind CSS 4.3 | Styling, with tokens from `docs/ux/data/tokens.json`. |
 | MapLibre GL 6.17 + OpenFreeMap | The map: the NH-44 line (`data/nh44_line.json`) in six zones, and H3 hexagons, coloured by risk. Hindi and Urdu town names are drawn by the browser so the script is shaped correctly. |
 | PWA | `public/manifest.webmanifest`, icons, and a hand-written service worker `public/sw.js` (see section 8). |
@@ -283,7 +283,7 @@ Details: [offline.md](offline.md).
 
 | Tool | What it checks (count on 29 Nov 2026) |
 |---|---|
-| Vitest 5.1 | 756 tests: routes through the real entry point, schemas, advice rules, worker, photo cleaning, rate limits |
+| Vitest 5.1 | 763 tests: routes through the real entry point, schemas, advice rules, worker, photo cleaning, rate limits |
 | pgTAP | 259 database checks against the real database, rolled back: RLS, functions, storage, queue |
 | Playwright | 43 phone-size tests (signed-out, and signed-in with test accounts) |
 | pytest | The risk job, scoring and backtest |
