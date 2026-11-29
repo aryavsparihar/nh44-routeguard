@@ -148,6 +148,11 @@
     "noScores": "No risk scores yet. The hourly update hasn't run.",
     "mapLabel": "Map of NH-44 from Jammu to Srinagar, coloured by risk {when}. The zone list below has the same information.",
     "mapSimple": "Simple map: the full map can't run in this browser (it needs hardware acceleration and tiles.openfreemap.org). The zone list below has the same information.",
+    "mapGestures": {
+      "mobile": "Use two fingers to move the map",
+      "windows": "Use Ctrl + scroll to zoom the map",
+      "mac": "Use ⌘ + scroll to zoom the map"
+    },
     "legendTitle": "Risk level",
     "lineNote": "A thicker line means higher risk.",
     "scoreLabel": "Score {score}",
@@ -938,7 +943,7 @@
     "levelLabel": "Verification",
     "levelMeans": {
       "none": "Not verified yet.",
-      "email": "Your email is checked. You can save lots and flag reports.",
+      "email": "Your email is checked.",
       "agent_vouched": "Your transport agent vouched for you. Your road reports count as from a verified driver.",
       "aadhaar_qr": "Your Aadhaar QR was checked. Your road reports count as from a verified driver.",
       "official": "An official account."
