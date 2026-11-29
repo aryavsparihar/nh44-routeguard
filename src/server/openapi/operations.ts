@@ -650,7 +650,7 @@ export const OPERATIONS: Operation[] = [
     path: "/api/v1/shipments",
     tag: "Shipments",
     summary: "The shipments on your board, newest first",
-    description: "An agent sees their own, a driver the ones assigned to them, a grower or trader the lots they saved, an admin all.",
+    description: "An agent sees their own, a driver the ones assigned to them, a grower or trader the lots they saved, an admin all. last_lat and last_lng (the driver's shared position, about 1 km) are filled only for the shipment's own agent and driver; everyone else gets null.",
     access: ["grower", "trader", "agent", "driver", "admin"],
     query: shipmentsQuery,
     success: { 200: { description: "Shipments.", envelope: "list", meta: page(1), example: [exampleShipment] } },

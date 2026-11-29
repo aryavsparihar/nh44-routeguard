@@ -262,6 +262,7 @@ export function RiskScreen({ segments, bounds }: { segments: CorridorSegment[]; 
               reports={replayInfo ? [] : shownReports}
               label={t("mapLabel", { when })}
               simpleText={t("mapSimple")}
+              gestureHelp={{ mobile: t("mapGestures.mobile"), windows: t("mapGestures.windows"), mac: t("mapGestures.mac") }}
               hexes={hexes}
               places={places}
               baseLabels={locale === "en"}

@@ -26,6 +26,17 @@ import {
 } from "@/src/server/shipments/shipments.schemas";
 import { decide, type Lot } from "@/src/shared/decide";
 
+// A truck's position goes only to the people the privacy notice names: the
+// shipment's own agent and its driver. Everyone else on the board (a grower
+// or trader who saved the lot, TCU) gets null in last_lat/last_lng.
+export function hidePosition<T extends { agent_id: string | null; driver_id: string | null; last_lat: number | null; last_lng: number | null }>(
+  row: T,
+  userId: string,
+): T {
+  if (row.agent_id === userId || row.driver_id === userId) return row;
+  return { ...row, last_lat: null, last_lng: null };
+}
+
 function checkId(id: string) {
   if (!shipmentId.safeParse(id).success) throw new NotFoundError("No shipment with this id.");
 }
@@ -41,11 +52,12 @@ function checkId(id: string) {
 //        409  this truck already has a shipment that isn't delivered
 const board = withApi(
   { access: ["grower", "trader", "agent", "driver", "admin"] },
-  async ({ req }) => {
+  async ({ req, caller }) => {
+    const { userId } = requireCaller(caller);
     const q = readQuery(req, shipmentsQuery);
     const rows = await listShipments(await getDb(), { status: q.status, limit: q.limit, after: q.cursor });
     const more = rows.length > q.limit;
-    const page = more ? rows.slice(0, q.limit) : rows;
+    const page = (more ? rows.slice(0, q.limit) : rows).map((row) => hidePosition(row, userId));
     const last = page.at(-1);
     const next = more && last ? `${last.created_at.getTime()}_${last.id}` : null;
     return list(page, { count: page.length, next_cursor: next });
@@ -101,15 +113,17 @@ const create = withApi({ access: ["grower", "trader", "agent"] }, async ({ req, 
 //       (one of their own drivers, or null) or eta (or null).
 const show = withApi<{ id: string }>(
   { access: ["grower", "trader", "agent", "driver", "admin"] },
-  async ({ params }) => {
+  async ({ params, caller }) => {
+    const { userId } = requireCaller(caller);
     checkId(params.id);
     const row = await getShipment(await getDb(), params.id);
     if (!row) throw new NotFoundError("No shipment with this id on your board.");
-    return ok(row);
+    return ok(hidePosition(row, userId));
   },
 );
 
-const update = withApi<{ id: string }>({ access: ["agent"] }, async ({ req, params }) => {
+const update = withApi<{ id: string }>({ access: ["agent"] }, async ({ req, params, caller }) => {
+  const { userId } = requireCaller(caller);
   checkId(params.id);
   const body = await readJson(req, patchShipmentBody);
   const db = await getDb();
@@ -120,7 +134,7 @@ const update = withApi<{ id: string }>({ access: ["agent"] }, async ({ req, para
   });
   const row = await getShipment(db, params.id);
   if (!row) throw new NotFoundError("No shipment with this id on your board.");
-  return ok(row);
+  return ok(hidePosition(row, userId));
 });
 
 // POST /api/v1/shipments/{id}/location: the assigned driver shares where the

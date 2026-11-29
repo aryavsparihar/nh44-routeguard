@@ -35,6 +35,9 @@ export type MapProps = {
   reports: PublicReport[];
   label: string; // what the map shows, for screen readers
   simpleText: string; // under the simple map: why it is simple
+  // The hint MapLibre shows when a gesture needs two fingers (or Ctrl/⌘ +
+  // scroll), in the page's language. MapLibre's own text is English only.
+  gestureHelp: { mobile: string; windows: string; mac: string };
   // Town names in the page's language. The full map draws them only when
   // baseLabels is false (Hindi/Urdu: the base map's own labels would be
   // English or badly shaped); the simple map always does.
@@ -101,6 +104,7 @@ export function RiskMap({
   reports,
   label,
   simpleText,
+  gestureHelp,
   places,
   baseLabels,
   hexes,
@@ -116,9 +120,9 @@ export function RiskMap({
   // True after a pick zoomed the map in; clearing the pick zooms back out.
   const zoomedIn = useRef(false);
   // The newest props, for the map's load handler (which runs later).
-  const latest = useRef({ segments, levels, places, baseLabels, hexes, pickedHex, onPickHex, gapHexes });
+  const latest = useRef({ segments, levels, places, baseLabels, hexes, pickedHex, onPickHex, gapHexes, gestureHelp });
   useEffect(() => {
-    latest.current = { segments, levels, places, baseLabels, hexes, pickedHex, onPickHex, gapHexes };
+    latest.current = { segments, levels, places, baseLabels, hexes, pickedHex, onPickHex, gapHexes, gestureHelp };
   });
 
   useEffect(() => {
@@ -161,6 +165,11 @@ export function RiskMap({
           fitBoundsOptions: { padding: FIT_PADDING },
           attributionControl: { compact: true },
           cooperativeGestures: true, // one finger scrolls the page, two move the map
+          locale: {
+            "CooperativeGesturesHandler.MobileHelpText": latest.current.gestureHelp.mobile,
+            "CooperativeGesturesHandler.WindowsHelpText": latest.current.gestureHelp.windows,
+            "CooperativeGesturesHandler.MacHelpText": latest.current.gestureHelp.mac,
+          },
           dragRotate: false,
           pitchWithRotate: false,
         });

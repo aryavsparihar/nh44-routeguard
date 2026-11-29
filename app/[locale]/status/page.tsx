@@ -8,7 +8,7 @@ import { STALE_AFTER_MINUTES, dataAgeMinutes, isStale } from "@/src/shared/fresh
 // Internal check page for the team (not one of the app screens).
 // Shows the newest risk job run: the 6 zones at horizon 0.
 
-export const metadata: Metadata = { title: "Status · NH-44 RouteGuard" };
+export const metadata: Metadata = { title: "Status" }; // the layout adds " · NH-44 RouteGuard"
 
 function fmt(d: Date) {
   const ist = d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
