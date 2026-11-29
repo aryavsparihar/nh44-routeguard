@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 import { boolean, date, jsonb, numeric, pgTable, text, timestamp } from "drizzle-orm/pg-core";
-import type { Db } from "@/src/server/db";
+import type { Db, Tx } from "@/src/server/db";
 import { shipments, shipmentStatus, truckType, users } from "@/src/server/db/schema";
 import { DbError } from "@/src/server/http/db-errors";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/src/server/http/errors";
@@ -10,6 +10,11 @@ import type { ShipmentStatus } from "./shipments.schemas";
 // Shipments, read and written as the caller (getDb().rls()). RLS shows each
 // person only the shipments they are on: the owner agent, the grower or
 // trader who saved it, the assigned driver; admins see all.
+//
+// A user token can't read last_location (20261129020000_hide_truck_positions
+// .sql). last_lat/last_lng come from private.my_truck_positions(), which
+// answers only for the shipment's own agent and driver; for anyone else they
+// are null.
 
 const createdMs = sql`date_trunc('milliseconds', ${shipments.created_at})`;
 
@@ -33,14 +38,35 @@ const columns = {
   advice: shipments.advice,
   eta: shipments.eta,
   last_seen_at: shipments.last_seen_at,
-  last_lat: sql<number | null>`extensions.st_y(${shipments.last_location}::extensions.geometry)`.mapWith(Number),
-  last_lng: sql<number | null>`extensions.st_x(${shipments.last_location}::extensions.geometry)`.mapWith(Number),
   is_demo: shipments.is_demo,
   created_at: shipments.created_at,
   updated_at: shipments.updated_at,
 };
 
-export type ShipmentRow = Awaited<ReturnType<typeof listShipments>>[number];
+// The columns a shipment is read with (without the position). Exported for
+// the test that checks each one is granted to a user token.
+export const shipmentColumns = columns;
+
+type Position = { last_lat: number | null; last_lng: number | null };
+export type ShipmentRow = Awaited<ReturnType<typeof selectShipments>>[number] & Position;
+
+// Adds last_lat/last_lng to each row, in the same transaction as the read.
+async function withPositions<T extends { id: string }>(tx: Tx, rows: T[]): Promise<(T & Position)[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const found = await tx.execute<{ id: string; lat: number; lng: number }>(
+    sql`select id, lat, lng from private.my_truck_positions(${`{${ids.join(",")}}`}::uuid[])`,
+  );
+  const byId = new Map(found.map((p) => [p.id, p]));
+  return rows.map((r) => {
+    const at = byId.get(r.id);
+    return { ...r, last_lat: at ? Number(at.lat) : null, last_lng: at ? Number(at.lng) : null };
+  });
+}
+
+function selectShipments(tx: Tx) {
+  return tx.select(columns).from(shipments).leftJoin(users, eq(users.id, shipments.driver_id));
+}
 
 export async function listShipments(
   db: Db,
@@ -53,26 +79,19 @@ export async function listShipments(
       sql`(${createdMs}, ${shipments.id}) < (${opts.after.createdAt.toISOString()}::timestamptz, ${opts.after.id}::uuid)`,
     );
   }
-  return db.rls((tx) =>
-    tx
-      .select(columns)
-      .from(shipments)
-      .leftJoin(users, eq(users.id, shipments.driver_id))
-      .where(where.length ? and(...where) : undefined)
-      .orderBy(desc(createdMs), desc(shipments.id))
-      .limit(opts.limit + 1),
+  return db.rls(async (tx) =>
+    withPositions(
+      tx,
+      await selectShipments(tx)
+        .where(where.length ? and(...where) : undefined)
+        .orderBy(desc(createdMs), desc(shipments.id))
+        .limit(opts.limit + 1),
+    ),
   );
 }
 
 export async function getShipment(db: Db, id: string) {
-  const rows = await db.rls((tx) =>
-    tx
-      .select(columns)
-      .from(shipments)
-      .leftJoin(users, eq(users.id, shipments.driver_id))
-      .where(eq(shipments.id, id))
-      .limit(1),
-  );
+  const rows = await db.rls(async (tx) => withPositions(tx, await selectShipments(tx).where(eq(shipments.id, id)).limit(1)));
   return rows[0] ?? null;
 }
 
