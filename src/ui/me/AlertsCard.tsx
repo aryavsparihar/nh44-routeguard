@@ -3,7 +3,8 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import type { Locale } from "@/src/i18n/routing";
-import type { Zone } from "@/src/shared/api-types";
+import type { Shipment, Zone } from "@/src/shared/api-types";
+import { routeZones } from "@/src/shared/board-plan";
 import { Notice, buttonClass, quietButtonClass } from "@/src/ui/admin/common";
 import { getJson, useApi, type ApiList } from "@/src/ui/api";
 import { send } from "@/src/ui/board/useShipments";
@@ -15,7 +16,11 @@ const card = "flex flex-col gap-3 rounded-lg border border-border bg-elevated p-
 
 // Opt-in to Web Push alerts (BUILD_PROMPT WP-B B6): pick zones, then the
 // browser asks for permission. Nothing is asked before the button is pressed.
-export function AlertsCard({ publicKey }: { publicKey: string | null }) {
+// Someone with a shipment board (`hasBoard`) can tick the zones on their
+// trucks' routes in one go (PPT slide 11: alerts go to drivers whose route
+// crosses the zone); they still choose to save, and nothing follows a route
+// by itself.
+export function AlertsCard({ publicKey, hasBoard = false }: { publicKey: string | null; hasBoard?: boolean }) {
   const t = useTranslations("me.alerts");
   const tr = useTranslations("risk");
   const locale = useLocale() as Locale;
@@ -125,6 +130,25 @@ export function AlertsCard({ publicKey }: { publicKey: string | null }) {
     }
   }
 
+  async function pickRouteZones() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const mine = await getJson<ApiList<Shipment>>("/api/v1/shipments?limit=100");
+      const picked = routeZones(mine.data);
+      if (picked.length === 0) {
+        setMessage({ kind: "error", text: t("fromRoutesNone") });
+        return;
+      }
+      setFollow(picked);
+      setMessage({ kind: "ok", text: t("fromRoutesDone", { zones: picked.join(", ") }) });
+    } catch {
+      setMessage({ kind: "error", text: t("error") });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const on = endpoint !== null;
   const toggle = (id: number) => setFollow((f) => (f.includes(id) ? f.filter((z) => z !== id) : [...f, id].sort((a, b) => a - b)));
 
@@ -143,6 +167,11 @@ export function AlertsCard({ publicKey }: { publicKey: string | null }) {
             </label>
           ))}
         </fieldset>
+      )}
+      {zones.state === "ready" && hasBoard && (
+        <button type="button" className={quietButtonClass} disabled={busy} onClick={() => void pickRouteZones()}>
+          {t("fromRoutes")}
+        </button>
       )}
       {zones.state === "error" && <Notice kind="error">{tr("loadError")}</Notice>}
       {message && <Notice kind={message.kind}>{message.text}</Notice>}
