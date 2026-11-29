@@ -211,8 +211,17 @@ for (const u of USERS) {
   ids[u.key] = id;
 }
 
+// A driver whose demo truck has a position has location sharing on, as the
+// app requires before it stores one (privacy notice: only with their own
+// agent).
+// The consent records the privacy notice version the app uses
+// (src/shared/consent.ts; Node runs that file as is).
+const { PRIVACY_VERSION } = (await import(new URL("../src/shared/consent.ts", import.meta.url).href)) as { PRIVACY_VERSION: string };
+const sharing = new Set(SHIPMENTS.filter((s) => s.at && s.driver).map((s) => s.driver as string));
+
 for (const u of USERS) {
   const agentId = u.role === "driver" && u.approval === "approved" ? ids.agent : null;
+  const shares = sharing.has(u.key);
   check(
     `user ${u.key}`,
     await db.from("users").upsert(
@@ -222,6 +231,8 @@ for (const u of USERS) {
         display_name: u.name,
         agent_id: agentId,
         language: "en",
+        location_consent: shares,
+        consent_version: shares ? PRIVACY_VERSION : null,
         verification_level: u.level,
         deleted_at: null,
         approval: u.approval,
