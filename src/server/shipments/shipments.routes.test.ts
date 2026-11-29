@@ -126,6 +126,35 @@ describe("GET /api/v1/shipments", () => {
   });
 });
 
+describe("truck positions", () => {
+  const ADMIN: Caller = { userId: "user_admin1", role: "admin" };
+  const ON_ROAD = { ...ROW, agent_id: AGENT.userId, driver_id: DRIVER.userId, last_lat: 33.25, last_lng: 75.24 };
+
+  it("go only to the shipment's own agent and driver", async () => {
+    shipRepo.listShipments.mockResolvedValue([ON_ROAD]);
+    shipRepo.getShipment.mockResolvedValue(ON_ROAD);
+    for (const caller of [AGENT, DRIVER]) {
+      fakeCaller = caller;
+      const list = await (await shipmentsRoute.GET(req("GET", "/api/v1/shipments"), none)).json();
+      expect(list.data[0]).toMatchObject({ last_lat: 33.25, last_lng: 75.24 });
+      const one = await (await oneRoute.GET(req("GET", `/api/v1/shipments/${ID}`), withId(ID))).json();
+      expect(one.data).toMatchObject({ last_lat: 33.25, last_lng: 75.24 });
+    }
+  });
+
+  it("are null for TCU and anyone else on the board, with the same fields", async () => {
+    shipRepo.listShipments.mockResolvedValue([ON_ROAD]);
+    shipRepo.getShipment.mockResolvedValue(ON_ROAD);
+    for (const caller of [ADMIN, GROWER, { userId: "user_agent2", role: "agent" } as Caller]) {
+      fakeCaller = caller;
+      const list = await (await shipmentsRoute.GET(req("GET", "/api/v1/shipments"), none)).json();
+      expect(list.data[0]).toMatchObject({ id: ID, last_lat: null, last_lng: null });
+      const one = await (await oneRoute.GET(req("GET", `/api/v1/shipments/${ID}`), withId(ID))).json();
+      expect(one.data).toMatchObject({ id: ID, last_lat: null, last_lng: null });
+    }
+  });
+});
+
 describe("POST /api/v1/shipments", () => {
   const post = (body: unknown) => shipmentsRoute.POST(req("POST", "/api/v1/shipments", body), none);
 

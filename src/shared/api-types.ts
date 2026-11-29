@@ -42,7 +42,8 @@ export type OfficialUpdate = {
 
 // GET /api/v1/shipments (and /shipments/{id}). driver_name is null when the
 // reader may not see the driver's profile. last_lat/last_lng are rounded to
-// 2 decimals (about 1 km).
+// 2 decimals (about 1 km), and null for anyone but the shipment's own agent
+// and driver (TCU included).
 export type ShipmentStatus = "planned" | "holding" | "moving" | "stuck" | "on_rail" | "diverted" | "delivered";
 export type Shipment = {
   id: string;
