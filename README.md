@@ -112,6 +112,7 @@ A hand-written service worker keeps the app shell, the last risk scores and the 
 - Check: `python3 scripts/validate_incidents.py` (also in CI). Re-check the quotes against the sources: `python3 scripts/check_incident_sources.py`.
 - A row is used only after someone other than `added_by` checks it: `python3 scripts/incidents_checklist.py` writes a checklist, then `--apply <file> --by "Name"` fills `verified_by`.
 - Load into Supabase: `npm run db:seed-incidents -- --dry-run`, then without `--dry-run`. Only verified rows are loaded; rerunning updates rows instead of adding copies.
+- Suggestions from the app itself: `jobs/.venv/bin/python jobs/incident_candidates.py` reads TCU closure and reopening updates (and confirmed reports, for a hazard guess) and writes `data/incident_candidates.csv` (not committed) in the same columns. It only reads the database. A person checks each row against its source, fills the quote and the rest, and moves it to `incidents.csv`; the steps above still apply. `--dry-run` prints only; demo updates are skipped unless `--include-demo`.
 
 ## Risk model and backtest
 
@@ -153,7 +154,7 @@ jobs/.venv/bin/python jobs/run_risk.py --dry-run
 | What | How to run | Count (29 Nov 2026) |
 | --- | --- | --- |
 | Unit and API tests (Vitest): `decide()`, priority, schemas, problem+json, rate limits, the Aadhaar QR checker, every route's status codes with fake repositories | `npm test` (coverage: `npm test -- --coverage`) | 763 tests in 91 files (2 more skipped without keys), all passing; 46.6% of lines covered (most UI files have no unit tests) |
-| Risk job (pytest) | `python3 -m pytest jobs/tests` | 162 passing |
+| Risk job (pytest) | `python3 -m pytest jobs/tests` | 175 passing |
 | Database tests (pgTAP): RLS, roles, reports, Aadhaar, audit | `npm run db:test` (runs on the linked Supabase project inside a transaction that is rolled back; no Docker) | 259 passing |
 | Playwright on Pixel 5 and a 360 px phone | `npm run build && npm run e2e` (`E2E_DB=1` for the tests that need keys) | 13 tests per phone, plus 8 signed-in flows with the demo accounts (unverified driver asked to get verified, vouched driver's report, offline outbox, the whole offline story, board, official update, TCU approving a new driver, Aadhaar demo QR) and a read-only walk through the demo script's screens as each account (no console errors, no failed `/api/v1` call), including TCU and a grower reaching their screens by tapping; 10 per phone run in CI without keys |
 | Postman / newman | `npx newman run postman/RouteGuard.postman_collection.json -e postman/ci.postman_environment.json` | 42 requests |

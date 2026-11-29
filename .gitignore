@@ -62,6 +62,9 @@ jobs/.cache/
 # Personal checklists (scripts/incidents_checklist.py)
 *.local.md
 
+# Candidate incidents for a person to check (jobs/incident_candidates.py)
+/data/incident_candidates.csv
+
 # MapLibre worker, copied from node_modules before dev/build
 /public/vendor/
 
