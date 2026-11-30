@@ -66,9 +66,12 @@ const OLD_POLICE_EMAIL = "routeguard.police+clerk_test@example.com";
 
 type Lot = { variety: string; days_since_picking: number; tonnes: number; destination: string; truck_type: "light" | "heavy" };
 type DemoShipment = {
-  truck: string;
+  // Who saved it: the demo agent's board, or the demo grower's own lots. A
+  // grower's lot has no truck yet ("add it when the truck is booked").
+  owner?: "agent" | "grower";
+  truck: string | null;
   lot: Lot;
-  status: "planned" | "holding" | "moving" | "stuck" | "on_rail" | "delivered";
+  status: "planned" | "holding" | "moving" | "stuck" | "on_rail" | "diverted" | "delivered";
   driver: "driverVouched" | "driverNew" | null;
   // Last position (lat, lng) for trucks on the road, rounded to 0.01° (~1 km)
   // like the app does. Places are on NH-44, from data/incidents.csv.
@@ -83,6 +86,12 @@ const SHIPMENTS: DemoShipment[] = [
   { truck: "JK02ZZ0004", lot: { variety: "ambri", days_since_picking: 15, tonnes: 5, destination: "narwal", truck_type: "light" }, status: "stuck", driver: "driverNew", at: [33.3, 75.18] },
   { truck: "JK02ZZ0005", lot: { variety: "delicious", days_since_picking: 8, tonnes: 10, destination: "azadpur", truck_type: "heavy" }, status: "on_rail", driver: null },
   { truck: "JK02ZZ0006", lot: { variety: "delicious", days_since_picking: 3, tonnes: 11, destination: "parimpora", truck_type: "heavy" }, status: "delivered", driver: null },
+  { truck: "JK02ZZ0007", lot: { variety: "kullu_delicious", days_since_picking: 16, tonnes: 10, destination: "azadpur", truck_type: "heavy" }, status: "holding", driver: null },
+  { truck: "JK02ZZ0008", lot: { variety: "maharaji", days_since_picking: 2, tonnes: 7, destination: "narwal", truck_type: "light" }, status: "planned", driver: null },
+  { truck: "JK02ZZ0009", lot: { variety: "delicious", days_since_picking: 11, tonnes: 12, destination: "azadpur", truck_type: "heavy" }, status: "diverted", driver: null },
+  { truck: "JK02ZZ0010", lot: { variety: "ambri", days_since_picking: 6, tonnes: 6, destination: "azadpur", truck_type: "heavy" }, status: "on_rail", driver: null },
+  { owner: "grower", truck: null, lot: { variety: "delicious", days_since_picking: 9, tonnes: 4, destination: "azadpur", truck_type: "heavy" }, status: "planned", driver: null },
+  { owner: "grower", truck: null, lot: { variety: "ambri", days_since_picking: 20, tonnes: 3, destination: "narwal", truck_type: "light" }, status: "holding", driver: null },
 ];
 
 const HOUR = 3600_000;
@@ -117,6 +126,34 @@ const REPORTS: DemoReport[] = [
   { by: "driverVouched", source: "driver", hazard: "snow_ice", zone: 5, at: [33.4379, 75.1955], status: "expired", confirmations: 1, ageHours: 20, lifeHours: 12, note: "Demo report: ice on the road at Banihal (old)." },
 ];
 
+// Past closures for TCU's reports console (/admin/reports, filter
+// "Resolved"): one report per verified row of data/incidents.csv, on its date,
+// place and hazard, with the source in the note. Nothing here is made up: no
+// counts or hours, only what the verified row says. They are already resolved
+// and long expired, so they never show on the public map, change a score or
+// send an alert; the public lists only reports that haven't expired.
+type Incident = Record<string, string>;
+// The same RFC 4180 CSV parser the incidents seed uses. seed.mjs only runs
+// when started itself, so importing it is safe. Loaded at run time (like
+// consent.ts below) because the Docker image, which type-checks this file,
+// leaves seed.mjs out.
+const { parseCsv } = (await import(new URL("../seed.mjs", import.meta.url).href)) as {
+  parseCsv: (text: string) => Incident[];
+};
+const REPORT_RULES = JSON.parse(fs.readFileSync(path.join(root, "config/report-rules.json"), "utf8")) as { expiry_hours: Record<string, number> };
+const PAST: Incident[] = parseCsv(fs.readFileSync(path.join(root, "data/incidents.csv"), "utf8")).filter(
+  (r) => r.verified_by && r.is_demo !== "true" && r.lat && r.lng,
+);
+const HAZARD_WORD: Record<string, string> = {
+  landslide: "Landslide", rockfall: "Rockfall", flash_flood: "Flash flood", snow_ice: "Snow and ice", accident: "Accident", other: "Closure",
+};
+function pastNote(r: Incident): string {
+  const day = new Date(`${r.event_start_date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const base = `Past closure (demo copy): ${HAZARD_WORD[r.hazard_type] ?? "Closure"} at ${r.place}, ${day}. Source: ${r.source_publisher}`;
+  const withUrl = `${base}, ${r.source_url}`;
+  return withUrl.length <= 280 ? withUrl : `${base.slice(0, 279)}.`;
+}
+
 // Copies of what public sources reported, from verified rows of
 // data/incidents.csv. Titles say "Demo" and give the original date, so
 // nobody mistakes them for a current advisory.
@@ -145,7 +182,9 @@ if (dryRun) {
   console.log(reset ? "Would remove:" : "Would create or update:");
   console.log(`  ${USERS.length} Clerk test accounts: ${USERS.map((u) => `${u.role} <${u.email}>`).join(", ")}`);
   console.log(`  ${SHIPMENTS.length} shipments on the demo agent's board (${SHIPMENTS.map((s) => s.status).join(", ")})`);
+  console.log(`  ${SHIPMENTS.filter((s) => s.owner === "grower").length} of them the demo grower's own lots (no truck yet)`);
   console.log(`  ${REPORTS.length} reports (${REPORTS.map((r) => r.status).join(", ")})`);
+  console.log(`  ${PAST.length} resolved reports of past closures for TCU's console, from the verified rows of data/incidents.csv`);
   console.log(`  ${UPDATES.length} official updates with sources, in force for ${DEMO_WINDOW_HOURS} h, each with an audit entry, and road_status (Mughal Road, rail) set to unknown`);
   process.exit(0);
 }
@@ -290,9 +329,9 @@ for (const s of SHIPMENTS) {
   const harvest = new Date(now - s.lot.days_since_picking * 24 * HOUR).toISOString().slice(0, 10);
   const onRoad = !!s.at;
   check(
-    `shipment ${s.truck}`,
+    `shipment ${s.truck ?? `${s.owner} lot`}`,
     await db.from("shipments").insert({
-      agent_id: ids.agent,
+      agent_id: s.owner === "grower" ? null : ids.agent,
       driver_id: s.driver ? ids[s.driver] : null,
       truck_number: s.truck,
       variety: s.lot.variety,
@@ -305,7 +344,7 @@ for (const s of SHIPMENTS) {
       advice,
       last_location: onRoad ? `SRID=4326;POINT(${s.at![1]} ${s.at![0]})` : null,
       last_seen_at: onRoad ? new Date(now - 10 * 60_000).toISOString() : null,
-      created_by: ids.agent,
+      created_by: s.owner === "grower" ? ids.grower : ids.agent,
       is_demo: true,
     }),
   );
@@ -331,6 +370,29 @@ for (const r of REPORTS) {
       confirmations: r.confirmations,
       created_at: new Date(created).toISOString(),
       expires_at: new Date(created + r.lifeHours * HOUR).toISOString(),
+      is_demo: true,
+    }),
+  );
+}
+
+// Past closures: resolved reports on their own dates (12:00 IST, the time the
+// backtest uses), each expiring by the report rules like any report.
+for (const r of PAST) {
+  const created = Date.parse(`${r.event_start_date}T06:30:00Z`);
+  const life = REPORT_RULES.expiry_hours[r.hazard_type] ?? 3;
+  check(
+    `past report ${r.id}`,
+    await db.from("reports").insert({
+      user_id: ids.admin,
+      source: "admin",
+      hazard_type: r.hazard_type,
+      location: `SRID=4326;POINT(${r.lng} ${r.lat})`,
+      zone_id: Number(r.zone_id),
+      note: pastNote(r),
+      status: "resolved",
+      confirmations: 0,
+      created_at: new Date(created).toISOString(),
+      expires_at: new Date(created + life * HOUR).toISOString(),
       is_demo: true,
     }),
   );
@@ -377,5 +439,5 @@ for (const [i, u] of UPDATES.entries()) {
   }
 }
 
-console.log(`Demo data ready: ${USERS.length} accounts, ${SHIPMENTS.length} shipments, ${REPORTS.length} reports, ${UPDATES.length} official updates.`);
+console.log(`Demo data ready: ${USERS.length} accounts, ${SHIPMENTS.length} shipments, ${REPORTS.length} reports and ${PAST.length} past closures, ${UPDATES.length} official updates.`);
 console.log("Sign in with any demo email and the code 424242.");
