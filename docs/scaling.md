@@ -27,6 +27,45 @@ Risk is scored once an hour for everyone by `jobs/run_risk.py` (GitHub Actions, 
 
 autocannon reports p97.5 rather than p95. These numbers are for one process on a laptop, not the deployed app; the cold number is mostly the round trip to Mumbai and the first database connection.
 
+### Every cache time and timer in one place
+
+`Cache-Control` is a header the server puts on each answer. It tells the browser (and any shared cache in between, such as a CDN) whether it may keep a copy and for how long. While the copy is fresh, the phone uses it without asking the server again. `max-age` is how long the browser keeps it. `s-maxage` is how long shared caches keep it. `stale-while-revalidate` lets a cache hand out the old copy for that much longer while it fetches the new one in the background. `public` means anyone may cache it, `private` means only this person's browser, and `no-store` means never keep a copy.
+
+**Cache-Control per endpoint**
+
+| Endpoint | Cache-Control | In words |
+| --- | --- | --- |
+| `/zones`, replays | `public, max-age=3600` | 1 hour: these never change |
+| `/risk`, `/risk/summary` | `public, max-age=60, s-maxage=300, stale-while-revalidate=3300` | browser 60 s, shared caches 5 min, plus up to 55 min of the old copy while refreshing. With no run yet: `max-age=60` |
+| `/incidents`, `/model`, OpenAPI | `public, max-age=300` | 5 min |
+| `/road-status` | `public, max-age=60` | 60 s |
+| `/official-updates`, public `/reports` | `public, max-age=30` | 30 s: TCU news should show quickly |
+| Report photo | `private, max-age=300` | 5 min, only in this person's browser |
+| Advice, Aadhaar, realtime token, health, jobs, every signed-in route | `no-store` | never kept (`withApi()` adds it to any non-public route that sets nothing) |
+
+**Inside the server**
+
+| What | Time | Where |
+| --- | --- | --- |
+| Newest risk run, in memory (and in Redis when `REDIS_URL` is set) | 60 s | `RISK_CACHE_MS`, `src/server/risk/risk.service.ts` |
+| Redis: give up connecting / per command / wait before trying again | 1 s / 300 ms / 30 s | `src/server/cache/redis.ts` |
+| Risk `ETag` | the run's `run_at`; an unchanged run answers `304` with no body | `src/server/risk/risk.controller.ts` |
+
+**On the phone**
+
+| What | How often | Where |
+| --- | --- | --- |
+| Service worker, public pages and public GET endpoints | network first, so every online request refreshes the saved copy; offline it serves the last copy. Signed-in pages and endpoints are never stored | `public/sw.js` |
+| Map reports and updates | 1 s after a Realtime "changed" signal; otherwise every 60 s while the page is visible (checked every 5 s); at once when shown again after 60 s hidden | `src/ui/risk/map-signal.ts`, `useMapSignal.ts` |
+| Agent board | on a Realtime change (at most once a second); otherwise every 60 s | `src/ui/board/useShipments.ts` |
+| TCU approvals | every 20 s | `src/ui/admin/ApprovalsAdmin.tsx` |
+| Outbox (reports saved offline) | tries again every 60 s, and as soon as the phone is back online | `src/ui/offline/OfflineStatus.tsx` |
+| "12 min old" labels | every 60 s | `src/ui/offline/useNow.ts` |
+
+**Realtime heartbeat.** The Supabase Realtime socket sends a heartbeat every **25 s**. We don't set `heartbeatIntervalMs`, so this is the library's default (`@supabase/realtime-js` 2.119.0, `HEARTBEAT_INTERVAL: 25000`). On the agent board, each heartbeat also fetches a fresh token from `/api/v1/me/realtime-token`, so an expired Clerk token doesn't end live updates. Realtime is extra: without it, every screen above still reloads on its timer.
+
+**How often the data itself changes.** The risk job runs once an hour. pg_cron starts it at :07, and at :37 only as a retry if the :07 run failed (`.github/workflows/risk-job.yml`). Health calls the data stale after 90 min (`STALE_AFTER_MINUTES`, `src/shared/freshness.ts`). So a 60 s cache is at most a minute behind data that changes hourly.
+
 ## 3. The write path: a queue
 
 - `POST /api/v1/reports` and official updates save the row and enqueue a job **in the same transaction** (Supabase Queues, `pgmq`), then return. Photos are cleaned synchronously before the save (EXIF stripped, resized), so no unclean photo is ever stored.
