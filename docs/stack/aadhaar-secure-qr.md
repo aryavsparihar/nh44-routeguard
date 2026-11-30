@@ -19,6 +19,8 @@
 | Path | What it does |
 | --- | --- |
 | `src/ui/me/AadhaarCard.tsx` | Opens the camera (or a picture you choose), reads the QR on the phone, sends only its digits |
+| `src/ui/me/qr-sizes.ts` | The sizes a chosen picture is tried at (the Secure QR is dense, and jsQR reads it at some sizes and misses it at others) |
+| `scripts/aadhaar/qr-kind.mjs` | Says what kind of QR a picture holds (Secure QR, XML, link), without printing any of its data |
 | `src/server/aadhaar/secure-qr.ts` | Pure functions: decode, unzip, check the signature, compare the name. No database, no logging |
 | `src/server/aadhaar/keys.ts` | Loads the pinned public keys |
 | `config/uidai/certs.json` | The pinned certificates, each with a SHA-256 fingerprint checked before use |
@@ -36,6 +38,17 @@
 4. We save only the verdict, the **last 4 digits** and the certificate version.
 
 The demo key only counts when `AADHAAR_ALLOW_TEST_CERT=true`.
+
+## When a QR doesn't work
+
+- **"No QR found in that picture":** the picture is tried at several sizes, and light-on-dark too. If it still fails, crop the picture to the QR, or use a screenshot of the e-Aadhaar PDF instead of a photo.
+- **"That isn't an Aadhaar Secure QR":** the QR was read but is not one long number. Check what it is on a laptop:
+
+  ```bash
+  node scripts/aadhaar/qr-kind.mjs path/to/picture.png
+  ```
+
+  It prints the kind only (for XML, the tag and attribute names, never their values), so its output is safe to share with the team. The old, unsigned Aadhaar QR (XML named `PrintLetterBarcodeData`) has no signature at all, so it can never be accepted.
 
 ## Our rules
 
