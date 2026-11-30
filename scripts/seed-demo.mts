@@ -23,9 +23,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { createClerkClient } from "@clerk/backend";
 import { createClient } from "@supabase/supabase-js";
-// The same RFC 4180 CSV parser the incidents seed uses (seed.mjs only runs
-// when started itself, so importing it is safe).
-import { parseCsv } from "../seed.mjs";
 
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has("--dry-run");
@@ -136,8 +133,15 @@ const REPORTS: DemoReport[] = [
 // and long expired, so they never show on the public map, change a score or
 // send an alert; the public lists only reports that haven't expired.
 type Incident = Record<string, string>;
+// The same RFC 4180 CSV parser the incidents seed uses. seed.mjs only runs
+// when started itself, so importing it is safe. Loaded at run time (like
+// consent.ts below) because the Docker image, which type-checks this file,
+// leaves seed.mjs out.
+const { parseCsv } = (await import(new URL("../seed.mjs", import.meta.url).href)) as {
+  parseCsv: (text: string) => Incident[];
+};
 const REPORT_RULES = JSON.parse(fs.readFileSync(path.join(root, "config/report-rules.json"), "utf8")) as { expiry_hours: Record<string, number> };
-const PAST: Incident[] = (parseCsv(fs.readFileSync(path.join(root, "data/incidents.csv"), "utf8")) as Incident[]).filter(
+const PAST: Incident[] = parseCsv(fs.readFileSync(path.join(root, "data/incidents.csv"), "utf8")).filter(
   (r) => r.verified_by && r.is_demo !== "true" && r.lat && r.lng,
 );
 const HAZARD_WORD: Record<string, string> = {
