@@ -6,6 +6,7 @@ import { AADHAAR_CONSENT_VERSION } from "@/src/shared/aadhaar";
 import type { MeProfile } from "@/src/shared/api-types";
 import { Notice, buttonClass, quietButtonClass } from "@/src/ui/admin/common";
 import { send } from "@/src/ui/board/useShipments";
+import { pictureSizes, scaledTo } from "@/src/ui/me/qr-sizes";
 
 // Optional Aadhaar Secure QR check (BUILD_PROMPT section 11). The QR is read
 // on this phone (camera or a picture chosen here); only its digits go to our
@@ -23,28 +24,56 @@ declare global {
   }
 }
 
-async function decodeFrame(source: HTMLVideoElement | ImageBitmap, canvas: HTMLCanvasElement): Promise<string | null> {
-  if (window.BarcodeDetector) {
-    try {
-      const found = await new window.BarcodeDetector({ formats: ["qr_code"] }).detect(source);
-      if (found[0]?.rawValue) return found[0].rawValue;
-    } catch {
-      // fall through to jsQR
-    }
+// BarcodeDetector exists in Chrome on Android and macOS, not on Windows or
+// Linux, so jsQR must manage on its own there.
+async function detectNative(source: HTMLVideoElement | ImageBitmap): Promise<string | null> {
+  if (!window.BarcodeDetector) return null;
+  try {
+    const found = await new window.BarcodeDetector({ formats: ["qr_code"] }).detect(source);
+    return found[0]?.rawValue || null;
+  } catch {
+    return null; // fall through to jsQR
   }
-  const w = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
-  const h = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
-  if (!w || !h) return null;
-  canvas.width = w;
-  canvas.height = h;
+}
+
+// One jsQR try with the source drawn at width x height.
+async function jsqrAt(
+  source: HTMLVideoElement | ImageBitmap,
+  canvas: HTMLCanvasElement,
+  width: number,
+  height: number,
+  invert: "dontInvert" | "attemptBoth",
+): Promise<string | null> {
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
-  ctx.drawImage(source, 0, 0, w, h);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(source, 0, 0, width, height);
   const { default: jsQR } = await import("jsqr");
-  const img = ctx.getImageData(0, 0, w, h);
-  const code = jsQR(img.data, w, h, { inversionAttempts: "dontInvert" });
-  ctx.clearRect(0, 0, w, h); // don't keep the picture around
+  const code = jsQR(ctx.getImageData(0, 0, width, height).data, width, height, { inversionAttempts: invert });
+  ctx.clearRect(0, 0, width, height); // don't keep the picture around
   return code?.data ?? null;
+}
+
+// A camera frame: one quick try per frame (the loop runs every 250 ms).
+async function decodeFrame(source: HTMLVideoElement, canvas: HTMLCanvasElement): Promise<string | null> {
+  const native = await detectNative(source);
+  if (native) return native;
+  if (!source.videoWidth || !source.videoHeight) return null;
+  return jsqrAt(source, canvas, source.videoWidth, source.videoHeight, "dontInvert");
+}
+
+// A chosen picture: tried at several sizes (see qr-sizes.ts), light-on-dark too.
+async function decodePicture(source: ImageBitmap, canvas: HTMLCanvasElement): Promise<string | null> {
+  const native = await detectNative(source);
+  if (native) return native;
+  for (const size of pictureSizes(Math.max(source.width, source.height))) {
+    const { width, height } = scaledTo(source.width, source.height, size);
+    const text = await jsqrAt(source, canvas, width, height, "attemptBoth");
+    if (text) return text;
+  }
+  return null;
 }
 
 export function AadhaarCard({ me, onVerified }: { me: MeProfile; onVerified: () => void }) {
@@ -92,7 +121,12 @@ export function AadhaarCard({ me, onVerified }: { me: MeProfile; onVerified: () 
     let live = true;
     (async () => {
       try {
-        stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        // Ask for a sharp picture: the Secure QR is dense, and the default
+        // (often 640 x 480) gives each of its squares too few pixels.
+        stream.current = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false,
+        });
       } catch {
         if (live) {
           setStep("intro");
@@ -124,7 +158,7 @@ export function AadhaarCard({ me, onVerified }: { me: MeProfile; onVerified: () 
     setError(null);
     try {
       const bitmap = await createImageBitmap(file);
-      const text = await decodeFrame(bitmap, canvas.current);
+      const text = await decodePicture(bitmap, canvas.current);
       bitmap.close();
       if (text) await check(text);
       else setError(t("notFound"));
