@@ -55,7 +55,7 @@
     "collectShipments": "Shipments you add: truck number, load, destination and status.",
     "collectLocation": "Drivers only, and only if you turn it on: your latest location, rounded to about 1 km, shared only with your own transport agent.",
     "collectAlerts": "Only if you turn alerts on: your browser's push address (made by Google, Mozilla, Apple or Microsoft, not by us), the zones you follow and your language. It is deleted when you turn alerts off, sign out in that browser or delete your account. Alerts go through that company's push service.",
-    "collectAadhaar": "Only if you choose the optional Aadhaar QR check: the result (checked, close or not matched), the last 4 digits of your Aadhaar number and the version of the consent and certificate. The QR, your name, date of birth, address and photo are checked in memory and never stored. It is deleted with your account.",
+    "collectAadhaar": "Only if you choose the optional Aadhaar QR check: the result (checked, close or not matched), the last 4 digits of your Aadhaar number, the version of the consent and certificate, and a coded fingerprint of the card. The fingerprint is made from the card's name, date of birth, gender and last 4 digits with a secret key, so one card can check only one account; those details can't be read back from it. The QR, your name, date of birth, address and photo are checked in memory and never stored. It is all deleted with your account.",
     "collectLogs": "Server logs: the time, a request id and a short scrambled code instead of your user id. No message contents, photos or phone numbers.",
     "whyTitle": "Why",
     "why": "To show the risk on the road, to let drivers report and confirm hazards, and to let agents follow their own trucks. We don't sell data and we don't show ads.",
@@ -581,7 +581,10 @@
         "userDeleted": "Account deleted",
         "driverJoinedAgent": "Driver joined an agent",
         "driverVouched": "Driver vouched for by agent",
-        "aadhaarChecked": "Aadhaar QR checked"
+        "aadhaarChecked": "Aadhaar QR checked",
+        "aadhaarDropped": "Aadhaar check removed (name changed)",
+        "aadhaarCardInUse": "Aadhaar card already used (this account holds it)",
+        "aadhaarReleased": "Aadhaar card released by TCU"
       },
       "by": "By {role} {id}",
       "target": "On {target}",
@@ -607,7 +610,17 @@
       "done": "Role changed from {from} to {to}. They get it within about a minute, or when they sign in again.",
       "noRole": "no role",
       "notFound": "No user with this id.",
-      "self": "TCU can't change its own role."
+      "self": "TCU can't change its own role.",
+      "aadhaar": {
+        "heading": "Release an Aadhaar card",
+        "intro": "One Aadhaar card checks one account. When someone says their card is used on an account that isn't theirs, the audit log shows that account under \"Aadhaar card already used\". Releasing frees the card; if that account was Aadhaar checked, it goes back to vouched or email. A written reason is required and goes into the audit log.",
+        "userId": "Clerk user id of the account holding the card (starts with user_)",
+        "reason": "Reason (at least 5 characters)",
+        "save": "Release the card",
+        "done": "Released. The card can now check another account.",
+        "none": "This account held no Aadhaar card. Nothing changed.",
+        "notFound": "No user with this id."
+      }
     },
     "reports": {
       "heading": "Road reports",
@@ -764,7 +777,7 @@
       "why": "Reports from drivers go on the map at once, so we take them only from verified drivers. This stops fake reports.",
       "vouch": "Ask your transport agent to vouch for you. If you haven't joined them yet, type their invite code on your Board.",
       "board": "Open my Board",
-      "aadhaar": "Or do the Aadhaar QR check on your account page. It is optional: we keep only the result and the last 4 digits.",
+      "aadhaar": "Or do the Aadhaar QR check on your account page. It is optional: we keep only the result, the last 4 digits and a coded fingerprint so one card checks one account.",
       "account": "Open the Aadhaar check",
       "meanwhile": "Until then you can still see the map, the reports and the advice."
     },
@@ -1046,7 +1059,7 @@
       "consentHeading": "What we read and what we keep",
       "consent": {
         "read": "Your phone reads the QR. Only the QR text goes to our server, where we check the signature and the name.",
-        "keep": "We keep only: the result, the last 4 digits of your Aadhaar number, and the date. Not your name, date of birth, address or photo.",
+        "keep": "We keep only: the result, the last 4 digits of your Aadhaar number, the date, and a coded fingerprint of the card so it can check only one account. Not your name, date of birth, address or photo. If you change your name later, you'll need to scan again.",
         "never": "Never type your Aadhaar number anywhere in RouteGuard. No card photo is uploaded.",
         "optional": "This is optional: your transport agent can vouch for you instead. RouteGuard is a student project, not a government service."
       },
@@ -1063,7 +1076,8 @@
       "reason": {
         "name": "The name on the card doesn't match your profile name. Your level stays as it was.",
         "signature": "The signature didn't check out. This may not be a genuine Aadhaar Secure QR, or it is an older code. Download a new e-Aadhaar from UIDAI and try again.",
-        "unreadable": "We couldn't read this QR. Try again in better light."
+        "unreadable": "We couldn't read this QR. Try again in better light.",
+        "card_in_use": "This Aadhaar card is already used on another RouteGuard account. One card checks one account. If that account isn't yours, ask TCU to release the card. Your level stays as it was."
       },
       "testKey": "Demo check (test key)",
       "again": "Try again",
@@ -1104,7 +1118,8 @@
       "map": "Risk map"
     },
     "termsLink": "Terms of use",
-    "termsAgreed": "You agreed to the terms of use, version {version}."
+    "termsAgreed": "You agreed to the terms of use, version {version}.",
+    "nameDropsAadhaar": "Your Aadhaar check matched your current name. If you save a new name, your level goes back from \"Aadhaar checked\", and you can scan your card again."
   },
   "offline": {
     "update": "New version ready.",

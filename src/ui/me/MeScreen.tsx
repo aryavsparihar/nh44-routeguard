@@ -324,6 +324,13 @@ function Profile({ me, onSaved }: { me: MeProfile; onSaved: () => void }) {
             ))}
           </select>
         </Field>
+        {/* A new name removes "Aadhaar checked" (the check compared the card
+            with this name); say so before they save. */}
+        {me.verification_level === "aadhaar_qr" && name.trim() !== (me.display_name ?? "").trim() && (
+          <p className="rounded-md border-s-4 border-hold-fill bg-hold-bg p-2 text-sm text-hold-text">
+            {t("nameDropsAadhaar")}
+          </p>
+        )}
         {message && <Notice kind={message.kind}>{message.text}</Notice>}
         <button type="submit" className={buttonClass} disabled={busy || !name.trim()}>
           {busy ? t("saving") : t("save")}
