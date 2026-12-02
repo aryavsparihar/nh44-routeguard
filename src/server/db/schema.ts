@@ -58,7 +58,7 @@ export const agentInvites = pgTable("agent_invites", {
   expires_at: timestamp({ withTimezone: true, mode: "date" }).notNull(),
   accepted_by: text(),
   accepted_at: timestamp({ withTimezone: true, mode: "date" }),
-  id: uuid().defaultRandom().primaryKey(),
+  id: uuid().primaryKey().default(sql`gen_random_uuid()`),
   code_hash: text().notNull(),
   code_hint: text().notNull(),
   revoked_at: timestamp({ withTimezone: true, mode: "date" }),
@@ -78,11 +78,11 @@ export const auditLog = pgTable("audit_log", {
 }).enableRLS();
 
 export const fleetRequests = pgTable("fleet_requests", {
-  id: uuid().defaultRandom().primaryKey(),
+  id: uuid().primaryKey().default(sql`gen_random_uuid()`),
   agent_id: text().notNull(),
   driver_id: text(),
   email_hint: text().notNull(),
-  status: text().default("pending").notNull(),
+  status: text().default(sql`'pending'::text`).notNull(),
   created_at: timestamp({ withTimezone: true, mode: "date" }).default(sql`now()`).notNull(),
   expires_at: timestamp({ withTimezone: true, mode: "date" }).default(sql`(now() + '7 days'::interval)`).notNull(),
   decided_at: timestamp({ withTimezone: true, mode: "date" }),

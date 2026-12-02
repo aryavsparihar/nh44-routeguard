@@ -20,6 +20,7 @@ export type Database = {
           fingerprint: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           fingerprint: string
@@ -52,6 +53,7 @@ export type Database = {
           id: string
           revoked_at: string | null
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           accepted_by?: string | null
@@ -104,6 +106,7 @@ export type Database = {
           target_id: string | null
           target_type: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -141,6 +144,7 @@ export type Database = {
           id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           agent_id: string
           created_at?: string
@@ -187,6 +191,7 @@ export type Database = {
           weather_point_id: string | null
           zone_id: number
         }
+        ComputedFields: never
         Insert: {
           centroid?: unknown
           created_at?: string
@@ -222,6 +227,7 @@ export type Database = {
           route: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           key: string
@@ -281,6 +287,7 @@ export type Database = {
           verified_on: string | null
           zone_id: number
         }
+        ComputedFields: never
         Insert: {
           added_by?: string | null
           apple_trucks_mentioned?: boolean | null
@@ -300,7 +307,7 @@ export type Database = {
           is_demo?: boolean
           lat?: number | null
           lng?: number | null
-          location?: unknown
+          location?: never
           notes?: string | null
           place?: string | null
           second_source_url?: string | null
@@ -332,7 +339,7 @@ export type Database = {
           is_demo?: boolean
           lat?: number | null
           lng?: number | null
-          location?: unknown
+          location?: never
           notes?: string | null
           place?: string | null
           second_source_url?: string | null
@@ -364,8 +371,9 @@ export type Database = {
           job: string
           last_error: string | null
           msg_id: number
-          payload: Json
+          payload: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           attempts: number
           enqueued_at: string
@@ -374,7 +382,7 @@ export type Database = {
           job: string
           last_error?: string | null
           msg_id: number
-          payload: Json
+          payload: NonNullable<Json>
         }
         Update: {
           attempts?: number
@@ -384,7 +392,7 @@ export type Database = {
           job?: string
           last_error?: string | null
           msg_id?: number
-          payload?: Json
+          payload?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -406,6 +414,7 @@ export type Database = {
           version: number
           zone_id: number | null
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -469,17 +478,18 @@ export type Database = {
           created_at: string
           endpoint: string
           id: string
-          keys: Json
+          keys: NonNullable<Json>
           language: string
           updated_at: string
           user_id: string
           zones: number[]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           endpoint: string
           id?: string
-          keys: Json
+          keys: NonNullable<Json>
           language?: string
           updated_at?: string
           user_id: string
@@ -489,7 +499,7 @@ export type Database = {
           created_at?: string
           endpoint?: string
           id?: string
-          keys?: Json
+          keys?: NonNullable<Json>
           language?: string
           updated_at?: string
           user_id?: string
@@ -512,6 +522,7 @@ export type Database = {
           report_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           distance_m?: number | null
@@ -556,6 +567,7 @@ export type Database = {
           report_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: never
@@ -613,6 +625,7 @@ export type Database = {
           user_id: string | null
           zone_id: number | null
         }
+        ComputedFields: never
         Insert: {
           client_id?: string | null
           confirmations?: number
@@ -688,6 +701,7 @@ export type Database = {
           top_hazard: Database["public"]["Enums"]["hazard_type"] | null
           zone_id: number
         }
+        ComputedFields: never
         Insert: {
           confidence?: Database["public"]["Enums"]["confidence_level"] | null
           flash_flood?: number | null
@@ -755,6 +769,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           item: string
           source_url?: string | null
@@ -802,6 +817,7 @@ export type Database = {
           updated_at: string
           variety: string | null
         }
+        ComputedFields: never
         Insert: {
           advice?: Json | null
           agent_id?: string | null
@@ -890,6 +906,7 @@ export type Database = {
           updated_at: string
           verification_level: Database["public"]["Enums"]["verification_level"]
         }
+        ComputedFields: never
         Insert: {
           agent_id?: string | null
           approval?: Database["public"]["Enums"]["approval_status"]
@@ -957,6 +974,7 @@ export type Database = {
           verdict: Database["public"]["Enums"]["verification_verdict"]
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           cert_version?: string | null
           consent_version?: string | null
@@ -1009,6 +1027,7 @@ export type Database = {
           temperature_c: number | null
           valid_at: string
         }
+        ComputedFields: never
         Insert: {
           fetched_at?: string
           id?: never
@@ -1049,6 +1068,7 @@ export type Database = {
           to_place: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           base_risk: number
           created_at?: string
@@ -1102,6 +1122,7 @@ export type Database = {
           zone_id: number | null
           zone_name: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "risk_scores_h3_index_fkey"
@@ -1134,6 +1155,7 @@ export type Database = {
           status: Database["public"]["Enums"]["report_status"] | null
           zone_id: number | null
         }
+        ComputedFields: never
         Insert: {
           confirmations?: number | null
           created_at?: string | null
