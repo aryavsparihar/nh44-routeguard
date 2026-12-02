@@ -4,6 +4,7 @@ name: Risk job
 # "run workflow" API, migration 20261124210000_risk_job_scheduler.sql), because
 # GitHub's own schedule was skipping most hours. The :37 call is a retry: it
 # skips if the :07 run worked. GitHub's schedule stays as a fallback.
+# A failed run starts the job once more on a fresh runner (last step below).
 # docs/runbook.md, "Risk job timing".
 on:
   schedule:
@@ -14,6 +15,12 @@ on:
         description: "Skip if the last run is newer than this many minutes (0 = always run)"
         required: false
         default: "0"
+      attempt:
+        description: "1 = normal run. 2 = the one rerun after a failure (it never starts another)"
+        required: false
+        default: "1"
+        type: choice
+        options: ["1", "2"]
 
 # Never run two at once; let a slow run finish instead of cancelling it.
 concurrency:
@@ -22,6 +29,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: write # only for the one rerun after a failure
 
 jobs:
   run:
@@ -54,3 +62,15 @@ jobs:
       # 45 > 40, so a skipped run (last run under 40 min old) still passes.
       - name: Check risk_scores got a full new run
         run: python jobs/check_run.py --max-age-min 45
+
+      # Some GitHub runners can't finish a TLS handshake with Open-Meteo, and
+      # retrying on the same runner never helped (2 Dec 2026: four runs failed
+      # every try for 5 minutes; the next run, on another runner, worked). So a
+      # failed run starts the job once more, which gets a fresh runner. The
+      # rerun has attempt 2 and never starts another, so this can't loop. It
+      # waits for this run to end (the concurrency group above).
+      - name: Start the job once more on a fresh runner
+        if: failure() && inputs.attempt != '2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run risk-job.yml --repo "$GITHUB_REPOSITORY" --ref main -f skip_if_fresh_min=0 -f attempt=2
