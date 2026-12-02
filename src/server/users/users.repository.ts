@@ -117,6 +117,29 @@ export async function adminSetRole(
   }
 }
 
+// TCU frees the Aadhaar card(s) an account holds (tcu_release_aadhaar: the
+// release, the level fallback and the audit row in one transaction).
+export async function tcuReleaseAadhaar(
+  db: Db,
+  args: { targetId: string; reason: string; requestId: string },
+): Promise<{ released: number; verification_level: string }> {
+  try {
+    const rows = await db.rls((tx) =>
+      tx.execute<{ released: number; verification_level: string }>(
+        sql`select * from public.tcu_release_aadhaar(${args.targetId}::text, ${args.reason}::text, ${args.requestId}::text)`,
+      ),
+    );
+    return { released: Number(rows[0].released), verification_level: rows[0].verification_level };
+  } catch (err) {
+    if (err instanceof DbError && err.code === "42501") throw new ForbiddenError("Only TCU can release an Aadhaar card.");
+    if (err instanceof DbError && err.code === "P0002") throw new NotFoundError("No user with this id.");
+    if (err instanceof DbError && err.code === "22023") {
+      throw new ValidationError([{ path: "reason", message: "A reason of 5 to 500 characters is required." }]);
+    }
+    throw err;
+  }
+}
+
 // The accounts waiting for TCU (or rejected), oldest first. Only TCU can
 // read other people's rows (RLS "Admins read all users").
 export type ReviewRow = {

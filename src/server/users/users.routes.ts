@@ -10,4 +10,5 @@ export const usersRoutes = defineRoutes({
   "/api/v1/admin/users": { GET: c.listForAdmin },
   "/api/v1/admin/users/[id]/review": { POST: c.review },
   "/api/v1/admin/users/[id]/role": { PATCH: c.setRole },
+  "/api/v1/admin/users/[id]/aadhaar-release": { POST: c.releaseAadhaar },
 });

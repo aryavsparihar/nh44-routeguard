@@ -53,6 +53,14 @@ export const roleChangeBody = z
 
 export type RoleChangeInput = z.infer<typeof roleChangeBody>;
 
+// POST /api/v1/admin/users/{id}/aadhaar-release: TCU frees the Aadhaar card
+// an account holds (one card, one account), with a written reason.
+export const aadhaarReleaseBody = z
+  .object({
+    reason: cleanText(500, { multiline: true }).refine((r) => r.length >= 5, "Write a reason of at least 5 characters."),
+  })
+  .strict();
+
 // A Clerk user id, the same rule as the users_id_is_clerk_id check.
 export const clerkUserId = z.string().regex(/^user_[A-Za-z0-9]+$/);
 
