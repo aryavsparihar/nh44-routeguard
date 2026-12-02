@@ -362,6 +362,16 @@ These are set the same way as above, as secrets or plain settings. Without them 
    az containerapp update --name $APP --resource-group $RG --set-env-vars FEATURE_AADHAAR_QR=true AADHAAR_ALLOW_TEST_CERT=true
    ```
 
+   And the card fingerprint key, as a secret (make it with `openssl rand -base64 32 | pbcopy`; never into chat or git):
+
+   ```bash
+   az containerapp secret set --name $APP --resource-group $RG --secrets aadhaar-fingerprint-key=<paste>
+   ```
+
+   ```bash
+   az containerapp update --name $APP --resource-group $RG --set-env-vars AADHAAR_FINGERPRINT_KEY=secretref:aadhaar-fingerprint-key
+   ```
+
    After the round, set `AADHAAR_ALLOW_TEST_CERT=false` again.
 3. **Redis (optional, scaling):** only after the team agrees to run a Redis (a new Azure resource or an outside service). Store its URL as a secret and point `REDIS_URL` at it:
 
@@ -495,5 +505,6 @@ Pinned on 25 Nov 2026 from the page in step 1: `uidai-2026` (`uidai_offline_publ
 | --- | --- | --- |
 | `FEATURE_AADHAAR_QR` | `true` | `true` once UIDAI's certificate is pinned |
 | `AADHAAR_ALLOW_TEST_CERT` | `true` (accepts `docs/demo/aadhaar-demo-qr.png`) | `true` only for the demo day, then blank |
+| `AADHAAR_FINGERPRINT_KEY` | `openssl rand -base64 32`, in `.env.local` | A Container Apps secret (`aadhaar-fingerprint-key`). Set once: a new key makes every held card look new. Without it the check answers 503 |
 
-`npm run db:seed-demo` clears the demo accounts' Aadhaar checks and resets their levels, so the demo driver can scan the demo QR again.
+`npm run db:seed-demo` clears the demo accounts' Aadhaar checks, frees the demo card and resets their levels, so the demo driver can scan the demo QR again. One card checks one account, so if another demo account scanned the demo QR in a rehearsal, run the seed (or release the card at `/admin/users`) before the demo.

@@ -224,6 +224,7 @@ if (reset) {
   check("shipments", await db.from("shipments").delete().eq("is_demo", true));
   if (ids.length) check("official updates", await db.from("official_updates").delete().in("created_by", ids));
   if (ids.length) check("demo Aadhaar checks", await db.from("verifications").delete().in("user_id", ids).eq("method", "aadhaar_qr"));
+  if (ids.length) check("demo Aadhaar cards", await db.from("aadhaar_holds").delete().in("user_id", ids));
   console.log("Removed demo reports, shipments and the demo accounts' official updates.");
   console.log("The demo accounts stay; delete them in the Clerk dashboard if you want them gone.");
   process.exit(0);
@@ -287,6 +288,9 @@ for (const u of USERS) {
 // Demo Aadhaar QR checks (docs/demo/aadhaar-demo-qr.png) start over, so the
 // demo driver can scan it again on stage.
 check("demo Aadhaar checks", await db.from("verifications").delete().in("user_id", Object.values(ids)).eq("method", "aadhaar_qr"));
+// The demo card is held by whichever demo account scanned it last (one card,
+// one account); free it so any demo account can scan it.
+check("demo Aadhaar cards", await db.from("aadhaar_holds").delete().in("user_id", Object.values(ids)));
 
 // The vouched driver's verification record, once.
 const vouch = check(

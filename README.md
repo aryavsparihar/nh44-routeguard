@@ -317,6 +317,7 @@ Every name the app reads is in [`.env.example`](.env.example) with a comment; CI
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | private key **yes** | Web Push |
 | `FEATURE_REPORTS_WRITE`, `FEATURE_PUSH` | no | Set to `false` to pause reports or alerts |
 | `FEATURE_AADHAAR_QR`, `AADHAAR_ALLOW_TEST_CERT` | no | `true` turns on the Aadhaar QR check / also accepts the demo key |
+| `AADHAAR_FINGERPRINT_KEY` | **yes** | Key for Aadhaar card fingerprints (one card, one account). Needed when the Aadhaar check is on; set once |
 | `LOG_LEVEL`, `CSP_REPORT_ONLY`, `DEPLOYMENT_VERSION`, `NEXT_PUBLIC_CLERK_KEYLESS_DISABLED`, `NEXT_PUBLIC_CLERK_TELEMETRY_DISABLED` | no | Server settings |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | **yes** | Python job only, GitHub Actions secrets. The secret key skips RLS; never in the app |
 
