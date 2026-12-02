@@ -14,7 +14,18 @@ The level is `users.verification_level` (enum in `supabase/migrations/2026112416
 | `aadhaar_qr` | Optional, behind `FEATURE_AADHAAR_QR`: drivers and agents scan the Secure QR on their Aadhaar card or e-Aadhaar on `/me`; UIDAI's signature checks out on our server against a pinned certificate and the name matches the profile exactly | Same as `agent_vouched`. Never required |
 | `official` | Only the TCU account has it. It is set up by the operator (`scripts/seed-demo.mts`); the app can't grant it (`admin_set_role` refuses `admin` and `police`) | Post official updates, approve accounts, confirm reports on its own |
 
-If a driver moves to a different agent, an `agent_vouched` level drops back to `none`: the new agent has to vouch again (`supabase/migrations/20261125180000_shipments_fleet.sql`).
+If a driver moves to a different agent, leaves their agent, or is removed by them, an `agent_vouched` level drops back to `email` (they still signed in by email): the new agent has to vouch again. An Aadhaar check stays (`private.join_fleet` and `private.detach_driver` in `supabase/migrations/20261203020000_fleet_invites.sql`).
+
+## Joining an agent's fleet
+
+A driver joins an agent in one of two ways (`20261203020000_fleet_invites.sql`):
+
+- **Invite code.** The agent makes an 8-character code on their board and gives it to the driver, who types it on theirs. The code is shown once, when it is made: the database keeps only its SHA-256 hash and its last 2 characters, so the agent's list reads `••••••XR`. A code works once, lasts 1 to 30 days (7 by default) and can be cancelled while unused. An agent can have 20 open codes and make 10 an hour; a driver can try 5 codes an hour.
+- **Email invite.** The agent types the email the driver signs in with. The server asks Clerk for a verified account with that email and passes the result to `private.request_driver`, which keeps it only if it is an approved driver. The agent gets the same answer every time ("sent"), and their list shows `waiting` for an email with no driver behind it and for a driver who declined, so an agent can't use it to learn who has an account. Only a hint like `b•••@gmail.com` is stored, never the email. The driver sees the request on their board for 7 days and accepts or declines; accepting moves them from any old agent. At most 20 waiting and 20 new an hour per agent.
+
+An agent can take a driver off their fleet, and a driver can leave. Either way the driver comes off that agent's trucks that aren't delivered, with the last position cleared, and it is written to the audit log (`driver.removed_from_fleet`, `driver.left_fleet`).
+
+Each driver has a 4-character tag worked out from their account id (`src/shared/driver-tag.ts`), shown next to their name on the agent's board and on the driver's own board, so two drivers with the same name can be told apart (the driver can read theirs out on the phone). It is a hint, not a check: the agent already sees the account id.
 
 ## The Aadhaar QR check
 
