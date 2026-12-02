@@ -584,7 +584,9 @@
         "aadhaarChecked": "Aadhaar QR checked",
         "aadhaarDropped": "Aadhaar check removed (name changed)",
         "aadhaarCardInUse": "Aadhaar card already used (this account holds it)",
-        "aadhaarReleased": "Aadhaar card released by TCU"
+        "aadhaarReleased": "Aadhaar card released by TCU",
+        "driverRemoved": "Driver removed from fleet by agent",
+        "driverLeft": "Driver left their agent's fleet"
       },
       "by": "By {role} {id}",
       "target": "On {target}",
@@ -871,7 +873,7 @@
       "joined": "You joined. Your agent can now give you trucks.",
       "repeat": "You already joined with this code.",
       "unknown": "That code doesn't exist. Check it with your agent.",
-      "used": "That code was already used or has expired. Ask your agent for a new one."
+      "used": "That code was already used, cancelled or has expired. Ask your agent for a new one."
     },
     "fleet": {
       "heading": "Your drivers",
@@ -883,7 +885,7 @@
       "usedBy": "used by {name}",
       "expired": "expired",
       "open": "not used yet",
-      "tooMany": "You have 20 codes nobody used yet. Wait until some are used or expire.",
+      "tooMany": "You have 20 open codes, or made 10 in the last hour. Cancel some or wait a while.",
       "noDrivers": "No drivers yet. Give a driver an invite code.",
       "sharesLocation": "shares location",
       "noLocation": "location off",
@@ -891,7 +893,17 @@
       "vouched": "Done. {name} is now vouched for by you.",
       "repeat": "{name} is already vouched for.",
       "vouchHint": "Vouch only for drivers you know. Their road reports count for more, and it is written to the audit log.",
-      "privacy": "Privacy"
+      "privacy": "Privacy",
+      "onlyOnce": "Write it down or send it now: it is shown only this once.",
+      "endsWith": "Code ending in {hint}",
+      "cancelled": "cancelled",
+      "cancel": "Cancel",
+      "cancelDone": "The code ending in {hint} is cancelled and can't be used.",
+      "remove": "Remove from fleet",
+      "removeConfirm": "Remove {name}? Your vouch for them goes, and they come off your trucks that aren't delivered yet.",
+      "removeYes": "Yes, remove",
+      "removeNo": "Keep",
+      "removed": "{name} is no longer in your fleet. {count, plural, =0 {No trucks changed.} one {# truck has no driver now.} other {# trucks have no driver now.}}"
     },
     "level": {
       "none": "Not verified",
@@ -920,6 +932,42 @@
     "riskAhead": {
       "current": "High risk {when} in zone {zone}, where this truck is. Advice only: check with TCU before it moves.",
       "next": "High risk {when} in zone {zone}, next on its route. Advice only: check with TCU before it moves."
+    },
+    "driverLabel": "{name} · {tag}",
+    "myTag": "Your driver tag (your agent sees it next to your name):",
+    "requests": {
+      "byEmail": "Invite a driver by email",
+      "hint": "Type the email the driver signs in to RouteGuard with. If it is a driver account, they see your invite on their board for 7 days. We don't tell you whether the email has an account.",
+      "email": "Driver's email",
+      "send": "Send invite",
+      "sent": "Sent. If this email belongs to a RouteGuard driver, they will see your invite on their board.",
+      "badEmail": "That doesn't look like an email address.",
+      "tooMany": "You have 20 invites waiting, or sent 20 in the last hour. Wait a while.",
+      "sentList": "Your email invites ({count})",
+      "status": {
+        "waiting": "waiting",
+        "joined": "joined",
+        "cancelled": "cancelled",
+        "expired": "expired"
+      },
+      "cancelledOne": "Invite cancelled.",
+      "heading": "Invites from agents",
+      "asks": "{name} asks you to join their fleet.",
+      "moves": "If you accept, you leave your current agent and their vouch for you goes.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "joined": "You joined {name}'s fleet.",
+      "declined": "You declined {name}'s invite.",
+      "gone": "This invite was cancelled or has expired."
+    },
+    "leave": {
+      "heading": "Your agent",
+      "inFleet": "You are in an agent's fleet. They can give you trucks.",
+      "button": "Leave this agent",
+      "confirm": "Leave your agent? Their vouch for you goes, and you come off their trucks that aren't delivered yet.",
+      "yes": "Yes, leave",
+      "no": "Stay",
+      "done": "You left your agent. You can join another with a code or an invite."
     }
   },
   "auth": {

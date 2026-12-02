@@ -4,7 +4,16 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type FormEvent, type ReactNode } from "react";
 import type { Locale } from "@/src/i18n/routing";
-import type { AgentInvite, FleetDriver, Shipment, ShipmentStatus } from "@/src/shared/api-types";
+import type {
+  AgentInvite,
+  FleetDriver,
+  FleetRequest,
+  MeProfile,
+  SentFleetRequest,
+  Shipment,
+  ShipmentStatus,
+} from "@/src/shared/api-types";
+import { driverTag } from "@/src/shared/driver-tag";
 import type { Decision } from "@/src/shared/decide";
 import { shipmentDelay, slotOrder } from "@/src/shared/board-plan";
 import { formatDayTime, formatTime, isolate } from "@/src/shared/format";
@@ -29,8 +38,10 @@ const DECISION_BOX: Record<Decision, string> = {
 const card = "flex flex-col gap-2 rounded-lg border border-border bg-elevated p-3";
 
 // The board (D4). One screen, four views:
-//   agent:  their trucks (new, status, driver), invite codes and drivers;
-//   driver: the trucks they drive, location sharing, joining an agent;
+//   agent:  their trucks (new, status, driver), invite codes, email invites
+//           and drivers;
+//   driver: the trucks they drive, location sharing, joining (by code or
+//           an agent's request) and leaving an agent;
 //   grower, trader: the lots they saved;
 //   admin:  every shipment, read only.
 // Changes from other people show up by themselves (useShipments).
@@ -81,7 +92,7 @@ function BoardBody({
         </p>
       )}
 
-      {role === "driver" && <JoinFleet onJoined={reload} />}
+      {role === "driver" && <DriverFleet userId={userId} onChanged={reload} />}
       {(role === "agent" || role === "grower" || role === "trader") && (
         <NewShipment drivers={fleet} canAssign={role === "agent"} onCreated={reload} />
       )}
@@ -352,7 +363,7 @@ function ShipmentCard({
               <option value="">{t("noDriver")}</option>
               {drivers.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.display_name ?? t("unnamed")}
+                  {driverLabel(t, d)}
                 </option>
               ))}
             </select>
@@ -386,6 +397,12 @@ function ShipmentCard({
 }
 
 type Translate = ReturnType<typeof useTranslations<"board">>;
+
+// "Bashir · K7MP": the name and the driver's tag, so two drivers with one
+// name can be told apart.
+function driverLabel(t: Translate, d: FleetDriver): string {
+  return t("driverLabel", { name: d.display_name ?? t("unnamed"), tag: d.tag });
+}
 
 function errorText(t: Translate, status: number): string {
   if (status === 0) return t("err.offline");
@@ -576,7 +593,7 @@ function NewShipment({
               <option value="">{t("noDriver")}</option>
               {drivers.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.display_name ?? t("unnamed")}
+                  {driverLabel(t, d)}
                 </option>
               ))}
             </select>
@@ -602,6 +619,115 @@ function NewShipment({
         </button>
       </div>
     </form>
+  );
+}
+
+// The driver's side: their tag, agents asking them to join, the code form,
+// and leaving their agent. Whether they are in a fleet comes from /me.
+function DriverFleet({ userId, onChanged }: { userId: string; onChanged: () => void }) {
+  const t = useTranslations("board");
+  const [me, retryMe] = useApi<{ data: MeProfile }>("/api/v1/me");
+  const [requests, retryRequests] = useApi<ApiList<FleetRequest>>("/api/v1/me/fleet-requests");
+  const [busy, setBusy] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const inFleet = me.state === "ready" && me.value.data.agent_id !== null;
+
+  function changed() {
+    retryMe();
+    retryRequests();
+    onChanged();
+  }
+
+  async function answer(request: FleetRequest, accept: boolean) {
+    setBusy(true);
+    setMessage(null);
+    const res = await send<{ outcome: "joined" | "declined" }>("POST", `/api/v1/me/fleet-requests/${request.id}`, {
+      accept,
+    });
+    setBusy(false);
+    if (res.status === 200 && res.data) {
+      setMessage({ kind: "ok", text: t(`requests.${res.data.outcome}`, { name: request.agent_name ?? t("unnamed") }) });
+      changed();
+    } else {
+      setMessage({ kind: "error", text: res.status === 409 ? t("requests.gone") : errorText(t, res.status) });
+      retryRequests();
+    }
+  }
+
+  async function leave() {
+    setBusy(true);
+    setMessage(null);
+    const res = await send<{ shipments_unassigned: number }>("DELETE", "/api/v1/me/agent");
+    setBusy(false);
+    setConfirmLeave(false);
+    if (res.status === 200) {
+      setMessage({ kind: "ok", text: t("leave.done") });
+      changed();
+    } else {
+      setMessage({ kind: "error", text: errorText(t, res.status) });
+    }
+  }
+
+  return (
+    <section aria-labelledby="my-agent" className={card}>
+      <h2 id="my-agent" className="text-lg font-bold">
+        {t("leave.heading")}
+      </h2>
+      <p>
+        {t("myTag")}{" "}
+        <bdi dir="ltr" className="font-mono font-bold tracking-widest">
+          {driverTag(userId)}
+        </bdi>
+      </p>
+
+      {requests.state === "ready" && requests.value.data.length > 0 && (
+        <ul className="flex flex-col gap-2" aria-label={t("requests.heading")}>
+          {requests.value.data.map((r) => (
+            <li key={r.id} className="flex flex-col gap-2 rounded-md border border-border p-3">
+              <p>{t("requests.asks", { name: r.agent_name ?? t("unnamed") })}</p>
+              {inFleet && <p className="text-sm text-secondary">{t("requests.moves")}</p>}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={buttonClass} disabled={busy} onClick={() => void answer(r, true)}>
+                  {t("requests.accept")}
+                </button>
+                <button type="button" className={quietButtonClass} disabled={busy} onClick={() => void answer(r, false)}>
+                  {t("requests.decline")}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {me.state === "ready" && !inFleet && <JoinFleet onJoined={changed} />}
+
+      {inFleet && (
+        <div className="flex flex-col gap-2">
+          <p>{t("leave.inFleet")}</p>
+          {!confirmLeave ? (
+            <div>
+              <button type="button" className={quietButtonClass} disabled={busy} onClick={() => setConfirmLeave(true)}>
+                {t("leave.button")}
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2 rounded-md border border-hold-fill bg-hold-bg p-3 text-hold-text">
+              <p>{t("leave.confirm")}</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={buttonClass} disabled={busy} onClick={() => void leave()}>
+                  {t("leave.yes")}
+                </button>
+                <button type="button" className={quietButtonClass} disabled={busy} onClick={() => setConfirmLeave(false)}>
+                  {t("leave.no")}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      {message && <Notice kind={message.kind}>{message.text}</Notice>}
+    </section>
   );
 }
 
@@ -631,10 +757,10 @@ function JoinFleet({ onJoined }: { onJoined: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className={card} aria-labelledby="join-fleet">
-      <h2 id="join-fleet" className="text-lg font-bold">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-2" aria-labelledby="join-fleet">
+      <h3 id="join-fleet" className="font-bold">
         {t("join.heading")}
-      </h2>
+      </h3>
       <Field id="join-code" label={t("join.code")} hint={t("join.hint")} invalid={false}>
         <input
           id="join-code"
@@ -656,6 +782,13 @@ function JoinFleet({ onJoined }: { onJoined: () => void }) {
   );
 }
 
+function inviteState(inv: AgentInvite): "used" | "cancelled" | "expired" | "open" {
+  if (inv.accepted_at) return "used";
+  if (inv.revoked_at) return "cancelled";
+  if (new Date(inv.expires_at) < new Date()) return "expired";
+  return "open";
+}
+
 function Fleet({
   drivers,
   onRetry,
@@ -670,6 +803,7 @@ function Fleet({
   const [invites, retryInvites] = useApi<ApiList<AgentInvite>>("/api/v1/agents/invites");
   const [busy, setBusy] = useState(false);
   const [fresh, setFresh] = useState<{ code: string; expires_at: string } | null>(null);
+  const [removing, setRemoving] = useState<FleetDriver | null>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   async function newInvite() {
@@ -685,13 +819,43 @@ function Fleet({
     }
   }
 
+  async function cancelInvite(inv: AgentInvite) {
+    setBusy(true);
+    setMessage(null);
+    const res = await send("DELETE", `/api/v1/agents/invites/${inv.id}`);
+    setBusy(false);
+    if (res.status === 204) {
+      setMessage({ kind: "ok", text: t("fleet.cancelDone", { hint: inv.code_hint }) });
+    } else {
+      setMessage({ kind: "error", text: errorText(t, res.status) });
+    }
+    retryInvites();
+  }
+
   async function vouch(driver: FleetDriver) {
     setBusy(true);
     setMessage(null);
     const res = await send<{ outcome: "vouched" | "repeat" }>("POST", `/api/v1/agents/drivers/${driver.id}/vouch`);
     setBusy(false);
     if (res.status === 200 && res.data) {
-      setMessage({ kind: "ok", text: t(`fleet.${res.data.outcome}`, { name: driver.display_name ?? t("unnamed") }) });
+      setMessage({ kind: "ok", text: t(`fleet.${res.data.outcome}`, { name: driverLabel(t, driver) }) });
+      onChanged();
+    } else {
+      setMessage({ kind: "error", text: errorText(t, res.status) });
+    }
+  }
+
+  async function remove(driver: FleetDriver) {
+    setBusy(true);
+    setMessage(null);
+    const res = await send<{ shipments_unassigned: number }>("DELETE", `/api/v1/agents/drivers/${driver.id}`);
+    setBusy(false);
+    setRemoving(null);
+    if (res.status === 200 && res.data) {
+      setMessage({
+        kind: "ok",
+        text: t("fleet.removed", { name: driverLabel(t, driver), count: res.data.shipments_unassigned }),
+      });
       onChanged();
     } else {
       setMessage({ kind: "error", text: errorText(t, res.status) });
@@ -715,7 +879,8 @@ function Fleet({
               {fresh.code}
             </bdi>
             <span className="text-sm text-secondary">
-              {t("fleet.expires", { time: isolate(formatDayTime(new Date(fresh.expires_at), locale)) })}
+              {t("fleet.expires", { time: isolate(formatDayTime(new Date(fresh.expires_at), locale)) })}{" "}
+              {t("fleet.onlyOnce")}
             </span>
           </p>
         )}
@@ -723,23 +888,38 @@ function Fleet({
           <details>
             <summary className="min-h-12 cursor-pointer py-3">{t("fleet.codes", { count: invites.value.data.length })}</summary>
             <ul className="flex flex-col gap-1 text-sm">
-              {invites.value.data.map((inv) => (
-                <li key={inv.code}>
-                  <bdi dir="ltr" className="font-mono">
-                    {inv.code}
-                  </bdi>{" "}
-                  ·{" "}
-                  {inv.accepted_at
-                    ? t("fleet.usedBy", { name: inv.accepted_by_name ?? t("unnamed") })
-                    : new Date(inv.expires_at) < new Date()
-                      ? t("fleet.expired")
-                      : t("fleet.open")}
-                </li>
-              ))}
+              {invites.value.data.map((inv) => {
+                const state = inviteState(inv);
+                return (
+                  <li key={inv.id} className="flex flex-wrap items-center gap-2">
+                    <bdi dir="ltr" className="font-mono" aria-label={t("fleet.endsWith", { hint: inv.code_hint })}>
+                      {`••••••${inv.code_hint}`}
+                    </bdi>
+                    <span>
+                      ·{" "}
+                      {state === "used"
+                        ? t("fleet.usedBy", { name: inv.accepted_by_name ?? t("unnamed") })
+                        : t(`fleet.${state}`)}
+                    </span>
+                    {state === "open" && (
+                      <button
+                        type="button"
+                        className={quietButtonClass}
+                        disabled={busy}
+                        onClick={() => void cancelInvite(inv)}
+                      >
+                        {t("fleet.cancel")}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </details>
         )}
       </div>
+
+      <EmailInvite />
 
       {drivers.state === "loading" && <p role="status">{t("loading")}</p>}
       {drivers.state === "error" && (
@@ -756,17 +936,42 @@ function Fleet({
       {drivers.state === "ready" && drivers.value.data.length > 0 && (
         <ul className="flex flex-col gap-2">
           {drivers.value.data.map((d) => (
-            <li key={d.id} className={`${card} sm:flex-row sm:items-center sm:justify-between`}>
-              <div>
-                <p className="font-bold">{d.display_name ?? t("unnamed")}</p>
-                <p className="text-sm text-secondary">
-                  {t(`level.${d.verification_level}`)} · {d.location_consent ? t("fleet.sharesLocation") : t("fleet.noLocation")}
-                </p>
+            <li key={d.id} className={card}>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-bold">
+                    {d.display_name ?? t("unnamed")}{" "}
+                    <bdi dir="ltr" className="font-mono text-sm font-normal text-secondary">
+                      {d.tag}
+                    </bdi>
+                  </p>
+                  <p className="text-sm text-secondary">
+                    {t(`level.${d.verification_level}`)} · {d.location_consent ? t("fleet.sharesLocation") : t("fleet.noLocation")}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {(d.verification_level === "none" || d.verification_level === "email") && (
+                    <button type="button" className={quietButtonClass} onClick={() => void vouch(d)} disabled={busy}>
+                      {t("fleet.vouch")}
+                    </button>
+                  )}
+                  <button type="button" className={quietButtonClass} onClick={() => setRemoving(d)} disabled={busy}>
+                    {t("fleet.remove")}
+                  </button>
+                </div>
               </div>
-              {(d.verification_level === "none" || d.verification_level === "email") && (
-                <button type="button" className={quietButtonClass} onClick={() => void vouch(d)} disabled={busy}>
-                  {t("fleet.vouch")}
-                </button>
+              {removing?.id === d.id && (
+                <div className="flex flex-col gap-2 rounded-md border border-hold-fill bg-hold-bg p-3 text-hold-text">
+                  <p>{t("fleet.removeConfirm", { name: driverLabel(t, d) })}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className={buttonClass} disabled={busy} onClick={() => void remove(d)}>
+                      {t("fleet.removeYes")}
+                    </button>
+                    <button type="button" className={quietButtonClass} disabled={busy} onClick={() => setRemoving(null)}>
+                      {t("fleet.removeNo")}
+                    </button>
+                  </div>
+                </div>
               )}
             </li>
           ))}
@@ -777,5 +982,99 @@ function Fleet({
         {t("fleet.vouchHint")} <Link href="/privacy" className="underline">{t("fleet.privacy")}</Link>
       </p>
     </section>
+  );
+}
+
+// Invite a driver by the email they sign in with. The answer is the same
+// whether or not that email belongs to a driver, so the list says "waiting"
+// for both (and for a driver who declined).
+function EmailInvite() {
+  const t = useTranslations("board");
+  const locale = useLocale() as Locale;
+  const [requests, retryRequests] = useApi<ApiList<SentFleetRequest>>("/api/v1/agents/requests");
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setMessage(null);
+    const res = await send("POST", "/api/v1/agents/requests", { email });
+    setBusy(false);
+    setInvalid(res.status === 422);
+    if (res.status === 202) {
+      setMessage({ kind: "ok", text: t("requests.sent") });
+      setEmail("");
+      retryRequests();
+    } else {
+      setMessage({
+        kind: "error",
+        text: res.status === 422 ? t("requests.badEmail") : res.status === 429 ? t("requests.tooMany") : errorText(t, res.status),
+      });
+    }
+  }
+
+  async function cancel(r: SentFleetRequest) {
+    setBusy(true);
+    setMessage(null);
+    const res = await send("DELETE", `/api/v1/agents/requests/${r.id}`);
+    setBusy(false);
+    setMessage(res.status === 204 ? { kind: "ok", text: t("requests.cancelledOne") } : { kind: "error", text: errorText(t, res.status) });
+    retryRequests();
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className={card} aria-labelledby="email-invite">
+      <h3 id="email-invite" className="font-bold">
+        {t("requests.byEmail")}
+      </h3>
+      <p className="text-sm text-secondary">{t("requests.hint")}</p>
+      <Field id="invite-email" label={t("requests.email")} invalid={invalid}>
+        <input
+          id="invite-email"
+          type="email"
+          dir="ltr"
+          autoComplete="off"
+          inputMode="email"
+          maxLength={254}
+          className={inputClass}
+          value={email}
+          aria-invalid={invalid}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </Field>
+      {message && <Notice kind={message.kind}>{message.text}</Notice>}
+      <div>
+        <button type="submit" className={buttonClass} disabled={busy || !email.includes("@")}>
+          {busy ? t("sending") : t("requests.send")}
+        </button>
+      </div>
+      {requests.state === "ready" && requests.value.data.length > 0 && (
+        <details>
+          <summary className="min-h-12 cursor-pointer py-3">
+            {t("requests.sentList", { count: requests.value.data.length })}
+          </summary>
+          <ul className="flex flex-col gap-1 text-sm">
+            {requests.value.data.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-2">
+                <bdi dir="ltr">{r.email_hint}</bdi>
+                <span>
+                  · {t(`requests.status.${r.status}`)}
+                  {r.status === "waiting" &&
+                    ` · ${t("fleet.expires", { time: isolate(formatDayTime(new Date(r.expires_at), locale)) })}`}
+                </span>
+                {r.status === "waiting" && (
+                  <button type="button" className={quietButtonClass} disabled={busy} onClick={() => void cancel(r)}>
+                    {t("fleet.cancel")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </form>
   );
 }
