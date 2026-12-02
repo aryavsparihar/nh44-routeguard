@@ -54,7 +54,7 @@ def test_retries_then_succeeds():
     assert n["i"] == 3 and set(out) == {"a", "b"}
 
 
-def test_gives_up_after_4_retries_with_growing_waits():
+def test_gives_up_after_2_retries_with_growing_waits():
     n = {"i": 0}
 
     def handler(req):
@@ -62,16 +62,35 @@ def test_gives_up_after_4_retries_with_growing_waits():
         raise httpx.ConnectTimeout("timeout", request=req)
 
     waits = []
-    with pytest.raises(WeatherFetchError, match="after 5 tries"):
+    with pytest.raises(WeatherFetchError, match="after 3 tries"):
         fetch(POINTS, client(handler), sleep=waits.append)
-    assert n["i"] == 5  # 1 try + 4 retries
-    assert waits == [10, 30, 60, 120]
+    assert n["i"] == 3  # 1 try + 2 retries
+    assert waits == [5, 15]
 
 
 def test_worst_case_fits_in_the_workflow_timeout():
     worst_s = (openmeteo.RETRIES + 1) * openmeteo.TIMEOUT_S + sum(openmeteo.BACKOFF_S)
     assert worst_s < 8 * 60  # risk-job.yml allows 10 min, leave room for setup and writes
     assert len(openmeteo.BACKOFF_S) == openmeteo.RETRIES
+
+
+def test_a_bad_runner_gives_up_within_about_a_minute():
+    # A run that can't reach Open-Meteo fails fast, so risk-job.yml can start
+    # it again on a fresh runner (2 Dec 2026: retries on the same runner never
+    # helped). Handshake timeouts hit the connect timeout, not the read timeout.
+    worst_s = (openmeteo.RETRIES + 1) * openmeteo.CONNECT_TIMEOUT_S + sum(openmeteo.BACKOFF_S)
+    assert worst_s <= 70
+
+
+def test_each_retry_is_logged(capsys):
+    def handler(req):
+        raise httpx.ConnectTimeout("timeout", request=req)
+
+    with pytest.raises(WeatherFetchError):
+        fetch(POINTS, client(handler), sleep=lambda s: None)
+    err = capsys.readouterr().err
+    assert err.count("retrying in") == openmeteo.RETRIES
+    assert "try 1 failed (ConnectTimeout); retrying in 5 s" in err
 
 
 def test_bad_request_is_not_retried():

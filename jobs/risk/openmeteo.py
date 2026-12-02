@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -18,12 +19,14 @@ PAST_DAYS = 3
 FORECAST_DAYS = 3
 TIMEOUT_S = 30
 CONNECT_TIMEOUT_S = 15
-# 1 try + 4 retries, waiting 10 s, 30 s, 60 s, 120 s: about 3.5 min of waiting.
-# The failures we saw (Nov 2026) were TLS handshake timeouts that a short wait
-# didn't outlast. Worst case (5 x 30 s + 220 s) stays inside the workflow's
-# 10-minute limit.
-RETRIES = 4
-BACKOFF_S = (10, 30, 60, 120)
+# 1 try + 2 retries, waiting 5 s then 15 s. The failures we see (Nov and
+# 2 Dec 2026) are TLS handshake timeouts from some GitHub runners: on 2 Dec
+# four runs each failed all 5 tries over 5 minutes, while the next run, on
+# another runner, worked at once. Waiting longer on the same runner doesn't
+# help, so we give up after about a minute and risk-job.yml starts the job
+# once more on a fresh runner.
+RETRIES = 2
+BACKOFF_S = (5, 15)
 
 
 class WeatherFetchError(RuntimeError):
@@ -59,6 +62,8 @@ def fetch_raw(points: list[dict[str, Any]], client: httpx.Client | None = None, 
             except (httpx.TransportError, httpx.HTTPStatusError, ValueError) as e:
                 last = e
                 if attempt < RETRIES:
+                    # One line per retry, so the run log shows whether retrying ever helps.
+                    print(f"Open-Meteo try {attempt + 1} failed ({type(e).__name__}); retrying in {BACKOFF_S[attempt]} s", file=sys.stderr)
                     sleep(BACKOFF_S[attempt])
         raise WeatherFetchError(f"Open-Meteo failed after {RETRIES + 1} tries: {last}")
     finally:
