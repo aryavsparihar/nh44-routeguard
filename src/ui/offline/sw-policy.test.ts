@@ -97,7 +97,7 @@ describe("service worker policy", () => {
   });
 
   it("never stores signed-in API paths or writes", () => {
-    for (const path of ["/api/v1/me", "/api/v1/me/realtime-token", "/api/v1/shipments", "/api/v1/shipments/1", "/api/v1/agents/drivers", "/api/v1/admin/users", "/api/v1/verify/aadhaar", "/api/v1/advice"]) {
+    for (const path of ["/api/v1/me", "/api/v1/me/realtime-token", "/api/v1/shipments", "/api/v1/shipments/1", "/api/v1/agents/drivers", "/api/v1/agents/invites", "/api/v1/agents/requests", "/api/v1/me/fleet-requests", "/api/v1/admin/users", "/api/v1/verify/aadhaar", "/api/v1/advice"]) {
       expect(policy.classify(req(path))).toBe("network");
     }
     expect(policy.classify(req("/api/v1/reports", { method: "POST" }))).toBe("network");

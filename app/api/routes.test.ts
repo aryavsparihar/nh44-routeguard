@@ -67,6 +67,8 @@ describe("one API entry point", () => {
     }
     expect(match("/api/v1/reports/abc/flag")?.params).toEqual({ id: "abc" });
     expect(match("/api/v1/agents/drivers/user_1/vouch")?.params).toEqual({ driverId: "user_1" });
+    // A fixed segment wins over an id: "accept" is not an invite id.
+    expect(match("/api/v1/agents/invites/accept")?.path).toBe("/api/v1/agents/invites/accept");
     expect(match("/api/v1/nope")?.path).toBe("/api/[...path]");
   });
 

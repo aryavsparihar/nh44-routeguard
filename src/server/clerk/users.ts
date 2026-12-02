@@ -73,3 +73,23 @@ export async function clerkEmails(userIds: string[]): Promise<Record<string, str
     throw clerkUnavailable(error);
   }
 }
+
+// The account whose verified sign-in email this is, or null. Only an
+// agent's "invite a driver by email" calls it, and the agent never learns
+// the answer: the database keeps the request either way and shows it as
+// "waiting" (private.request_driver). The email is never logged.
+export async function clerkUserIdByEmail(email: string): Promise<string | null> {
+  const wanted = email.trim().toLowerCase();
+  try {
+    const clerk = await clerkClient();
+    const { data } = await clerk.users.getUserList({ emailAddress: [wanted], limit: 2 });
+    const match = data.filter((user) =>
+      user.emailAddresses.some(
+        (e) => e.emailAddress.toLowerCase() === wanted && e.verification?.status === "verified",
+      ),
+    );
+    return match.length === 1 ? match[0].id : null;
+  } catch (error) {
+    throw clerkUnavailable(error);
+  }
+}

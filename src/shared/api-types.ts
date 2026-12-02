@@ -75,14 +75,39 @@ export type FleetDriver = {
   display_name: string | null;
   verification_level: "none" | "email" | "agent_vouched" | "aadhaar_qr" | "official";
   location_consent: boolean;
+  // 4 characters from the account id (src/shared/driver-tag.ts), to tell two
+  // drivers with the same name apart.
+  tag: string;
 };
 
+// GET /api/v1/agents/invites. The code itself is shown only when it is made.
 export type AgentInvite = {
-  code: string;
+  id: string;
+  code_hint: string;
   created_at: string;
   expires_at: string;
   accepted_at: string | null;
+  revoked_at: string | null;
   accepted_by_name: string | null;
+};
+
+// GET /api/v1/agents/requests: the agent's email invites. "waiting" also
+// covers an email with no driver behind it, or a driver who declined.
+export type SentFleetRequest = {
+  id: string;
+  email_hint: string;
+  status: "waiting" | "joined" | "cancelled" | "expired";
+  created_at: string;
+  expires_at: string;
+};
+
+// GET /api/v1/me/fleet-requests: agents asking this driver to join.
+export type FleetRequest = {
+  id: string;
+  agent_id: string;
+  agent_name: string | null;
+  created_at: string;
+  expires_at: string;
 };
 
 // GET /api/v1/me

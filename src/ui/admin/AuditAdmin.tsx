@@ -35,6 +35,8 @@ const ACTIONS = {
   "user.deleted": "userDeleted",
   "driver.joined_agent": "driverJoinedAgent",
   "driver.vouched": "driverVouched",
+  "driver.removed_from_fleet": "driverRemoved",
+  "driver.left_fleet": "driverLeft",
   "verification.aadhaar_qr": "aadhaarChecked",
   "verification.aadhaar_dropped": "aadhaarDropped",
   "verification.aadhaar_card_in_use": "aadhaarCardInUse",
