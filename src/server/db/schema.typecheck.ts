@@ -12,6 +12,7 @@ type Check<T extends true> = T;
 export type aadhaarHoldsColumns = Check<SameKeys<typeof s.aadhaarHolds.$inferSelect, Pub["Tables"]["aadhaar_holds"]["Row"]>>;
 export type agentInvitesColumns = Check<SameKeys<typeof s.agentInvites.$inferSelect, Pub["Tables"]["agent_invites"]["Row"]>>;
 export type auditLogColumns = Check<SameKeys<typeof s.auditLog.$inferSelect, Pub["Tables"]["audit_log"]["Row"]>>;
+export type fleetRequestsColumns = Check<SameKeys<typeof s.fleetRequests.$inferSelect, Pub["Tables"]["fleet_requests"]["Row"]>>;
 export type hexesColumns = Check<SameKeys<typeof s.hexes.$inferSelect, Pub["Tables"]["hexes"]["Row"]>>;
 export type idempotencyKeysColumns = Check<SameKeys<typeof s.idempotencyKeys.$inferSelect, Pub["Tables"]["idempotency_keys"]["Row"]>>;
 export type incidentsColumns = Check<SameKeys<typeof s.incidents.$inferSelect, Pub["Tables"]["incidents"]["Row"]>>;

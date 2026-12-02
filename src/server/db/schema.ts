@@ -53,12 +53,15 @@ export const aadhaarHolds = pgTable("aadhaar_holds", {
 }).enableRLS();
 
 export const agentInvites = pgTable("agent_invites", {
-  code: text().primaryKey(),
   agent_id: text().notNull(),
   created_at: timestamp({ withTimezone: true, mode: "date" }).default(sql`now()`).notNull(),
   expires_at: timestamp({ withTimezone: true, mode: "date" }).notNull(),
   accepted_by: text(),
   accepted_at: timestamp({ withTimezone: true, mode: "date" }),
+  id: uuid().defaultRandom().primaryKey(),
+  code_hash: text().notNull(),
+  code_hint: text().notNull(),
+  revoked_at: timestamp({ withTimezone: true, mode: "date" }),
 }).enableRLS();
 
 export const auditLog = pgTable("audit_log", {
@@ -72,6 +75,17 @@ export const auditLog = pgTable("audit_log", {
   reason: text(),
   request_id: text(),
   meta: jsonb(),
+}).enableRLS();
+
+export const fleetRequests = pgTable("fleet_requests", {
+  id: uuid().defaultRandom().primaryKey(),
+  agent_id: text().notNull(),
+  driver_id: text(),
+  email_hint: text().notNull(),
+  status: text().default("pending").notNull(),
+  created_at: timestamp({ withTimezone: true, mode: "date" }).default(sql`now()`).notNull(),
+  expires_at: timestamp({ withTimezone: true, mode: "date" }).default(sql`(now() + '7 days'::interval)`).notNull(),
+  decided_at: timestamp({ withTimezone: true, mode: "date" }),
 }).enableRLS();
 
 export const hexes = pgTable("hexes", {

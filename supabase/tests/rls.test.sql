@@ -12,7 +12,7 @@
 
 begin;
 
-select plan(274);
+select plan(296);
 
 -- ===========================================================================
 -- Fixtures (as the owner, so RLS doesn't apply)
@@ -1043,6 +1043,70 @@ select is((select payload - 'id' from realtime.messages where topic = 'map' and 
   '{}'::jsonb, 'live map: the signal carries no report data (only Realtime''s own message id)');
 select throws_ok($$ set local role anon; select private.signal_map_changed() $$, '42501', null::text,
   'live map: nobody can call the signal function directly');
+
+-- Fleet invites, hardened (20261203020000_fleet_invites.sql)
+set local role postgres;
+select hasnt_column('public', 'agent_invites', 'code', 'fleet: invite codes are not stored as text');
+select is((select count(*) from public.agent_invites
+           where code_hash = encode(sha256(convert_to((select code from invite_codes where who = 'agent1'), 'UTF8')), 'hex')),
+  1::bigint, 'fleet: an invite is stored as the SHA-256 of its code');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "user_testagent", "role": "authenticated", "metadata": {"role": "agent"}}';
+insert into invite_codes select 'agent1b', code from private.create_agent_invite(7);
+select lives_ok($$ select private.revoke_agent_invite((select id from public.agent_invites
+  where code_hash = encode(sha256(convert_to((select code from invite_codes where who = 'agent1b'), 'UTF8')), 'hex'))) $$,
+  'fleet: an agent cancels an open code');
+select throws_ok($$ select private.revoke_agent_invite((select id from public.agent_invites
+  where code_hash = encode(sha256(convert_to((select code from invite_codes where who = 'agent1'), 'UTF8')), 'hex'))) $$,
+  'P0002', null::text, 'fleet: a used code cannot be cancelled');
+set local request.jwt.claims = '{"sub": "user_testdriver3", "role": "authenticated", "metadata": {"role": "driver"}}';
+select throws_ok($$ select * from private.accept_agent_invite((select code from invite_codes where who = 'agent1b')) $$,
+  '55000', null::text, 'fleet: a cancelled code cannot be used');
+
+-- Remove a driver, leave a fleet
+set local request.jwt.claims = '{"sub": "user_testagent2", "role": "authenticated", "metadata": {"role": "agent"}}';
+select throws_ok($$ select * from private.remove_fleet_driver('user_testdriver2') $$, 'P0002', null::text,
+  'fleet: an agent cannot remove another agent''s driver');
+set local request.jwt.claims = '{"sub": "user_testagent", "role": "authenticated", "metadata": {"role": "agent"}}';
+select * from private.remove_fleet_driver('user_testdriver2', 'req-pgtap-remove');
+set local role postgres;
+select is((select coalesce(agent_id, '-') || ' ' || verification_level from public.users where id = 'user_testdriver2'),
+  '- email', 'fleet: a removed driver leaves the fleet and loses the vouch');
+select is((select count(*) from public.shipments where driver_id = 'user_testdriver2' and agent_id = 'user_testagent'
+           and status <> 'delivered'), 0::bigint, 'fleet: a removed driver comes off the agent''s open shipments');
+select is((select count(*) from public.audit_log where action = 'driver.removed_from_fleet' and target_id = 'user_testdriver2'
+           and request_id = 'req-pgtap-remove'), 1::bigint, 'fleet: removing a driver is audited');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "user_testdriver", "role": "authenticated", "metadata": {"role": "driver"}}';
+select lives_ok($$ select * from private.leave_fleet('req-pgtap-leave') $$, 'fleet: a driver leaves their fleet');
+select throws_ok($$ select * from private.leave_fleet() $$, 'P0002', null::text, 'fleet: leaving twice is not found');
+
+-- Invite by email
+set local request.jwt.claims = '{"sub": "user_testgrower", "role": "authenticated", "metadata": {"role": "grower"}}';
+select throws_ok($$ select private.request_driver(null, 'ab***@example.com') $$, '42501', null::text,
+  'fleet requests: only agents invite');
+set local request.jwt.claims = '{"sub": "user_testagent", "role": "authenticated", "metadata": {"role": "agent"}}';
+select isnt(private.request_driver('user_testdriver3', 'te***@example.com'), null, 'fleet requests: an agent invites a driver');
+select isnt(private.request_driver(null, 'no***@example.com'), null,
+  'fleet requests: an email with no driver account is stored the same way');
+select is((select string_agg(status, ',') from private.my_fleet_requests_sent()), 'waiting,waiting',
+  'fleet requests: the agent sees both as waiting, so an email can''t be probed');
+select throws_ok($$ select count(*) from public.fleet_requests $$, '42501', null::text,
+  'fleet requests: nobody signed in reads the table directly');
+set local request.jwt.claims = '{"sub": "user_testdriver2", "role": "authenticated", "metadata": {"role": "driver"}}';
+select is((select count(*) from private.my_fleet_requests()), 0::bigint, 'fleet requests: another driver sees none');
+set local request.jwt.claims = '{"sub": "user_testdriver3", "role": "authenticated", "metadata": {"role": "driver"}}';
+select is((select agent_name from private.my_fleet_requests()), 'Test agent', 'fleet requests: the driver sees the request');
+select is((select outcome from private.answer_fleet_request((select id from private.my_fleet_requests()), true)), 'joined',
+  'fleet requests: the driver accepts and joins');
+select throws_ok($$ select * from private.answer_fleet_request(gen_random_uuid(), true) $$, 'P0002', null::text,
+  'fleet requests: an unknown request is not found');
+set local request.jwt.claims = '{"sub": "user_testagent", "role": "authenticated", "metadata": {"role": "agent"}}';
+select is((select string_agg(status, ',' order by status) from private.my_fleet_requests_sent()), 'joined,waiting',
+  'fleet requests: the agent sees the accepted one as joined');
+set local role postgres;
+select is((select agent_id from public.users where id = 'user_testdriver3'), 'user_testagent',
+  'fleet requests: the driver is in the agent''s fleet');
 
 select * from finish();
 

@@ -45,25 +45,34 @@ export type Database = {
           accepted_at: string | null
           accepted_by: string | null
           agent_id: string
-          code: string
+          code_hash: string
+          code_hint: string
           created_at: string
           expires_at: string
+          id: string
+          revoked_at: string | null
         }
         Insert: {
           accepted_at?: string | null
           accepted_by?: string | null
           agent_id: string
-          code: string
+          code_hash: string
+          code_hint: string
           created_at?: string
           expires_at: string
+          id?: string
+          revoked_at?: string | null
         }
         Update: {
           accepted_at?: string | null
           accepted_by?: string | null
           agent_id?: string
-          code?: string
+          code_hash?: string
+          code_hint?: string
           created_at?: string
           expires_at?: string
+          id?: string
+          revoked_at?: string | null
         }
         Relationships: [
           {
@@ -120,6 +129,54 @@ export type Database = {
           target_type?: string | null
         }
         Relationships: []
+      }
+      fleet_requests: {
+        Row: {
+          agent_id: string
+          created_at: string
+          decided_at: string | null
+          driver_id: string | null
+          email_hint: string
+          expires_at: string
+          id: string
+          status: string
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string
+          decided_at?: string | null
+          driver_id?: string | null
+          email_hint: string
+          expires_at?: string
+          id?: string
+          status?: string
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          decided_at?: string | null
+          driver_id?: string | null
+          email_hint?: string
+          expires_at?: string
+          id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fleet_requests_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fleet_requests_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       hexes: {
         Row: {
