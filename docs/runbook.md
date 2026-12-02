@@ -208,6 +208,7 @@ The risk job (`.github/workflows/risk-job.yml`) runs on GitHub Actions. GitHub's
 - Each automatic run skips if the last run is under 40 minutes old. So :07 runs, and :37 only runs if :07 failed (a retry).
 - GitHub's own `7 * * * *` schedule is still there as a fallback, with the same skip rule.
 - The **Run workflow** button always runs (its default is 0).
+- **A failed run starts the job once more** on a fresh runner (the last step of the workflow, input `attempt=2`). Some GitHub runners can't finish a TLS handshake with Open-Meteo, and retrying on the same runner never helped: on 2 Dec 2026 four runs each failed every try for 5 minutes, while the next run worked at once. So a run now gives up after 3 tries (about a minute, `jobs/risk/openmeteo.py`) and the rerun gets another runner. The rerun never starts a third run. The first run still shows red, and GitHub still emails; check whether the rerun after it went green.
 
 ### The GitHub token (once, and again when it expires)
 

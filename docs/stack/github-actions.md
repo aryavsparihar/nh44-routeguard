@@ -16,7 +16,7 @@ GitHub Actions runs "workflows": lists of steps in a YAML file, started by an ev
 | File | When | What |
 | --- | --- | --- |
 | `.github/workflows/ci.yml` | Every pull request and every push to `main` | All the checks below |
-| `.github/workflows/risk-job.yml` | Started by Supabase at :07 and :37, GitHub schedule as fallback, or by hand | The hourly risk job ([python-risk-job.md](python-risk-job.md)) |
+| `.github/workflows/risk-job.yml` | Started by Supabase at :07 and :37, GitHub schedule as fallback, or by hand. A failed run starts itself once more on a fresh runner | The hourly risk job ([python-risk-job.md](python-risk-job.md)) |
 | `.github/workflows/deploy.yml` | Push to `main`, **only if** the repo variable `DEPLOY_ENABLED` is `true` | Build the image, push to GHCR, update Azure ([azure-container-apps.md](azure-container-apps.md)). Off for now |
 
 ## What CI checks
