@@ -13,3 +13,14 @@ export function aadhaarKeys(): PinnedKey[] {
   }
   return cached.keys;
 }
+
+// AADHAAR_FINGERPRINT_KEY: the server secret for card fingerprints (one card,
+// one account; secure-qr.ts cardFingerprint). At least 32 random bytes,
+// base64. Make one with: openssl rand -base64 32
+// Changing it later makes every held card look new, so set it once.
+export function aadhaarFingerprintKey(): Buffer | null {
+  const raw = process.env.AADHAAR_FINGERPRINT_KEY?.trim();
+  if (!raw) return null;
+  const key = Buffer.from(raw, "base64");
+  return key.length >= 32 ? key : null;
+}

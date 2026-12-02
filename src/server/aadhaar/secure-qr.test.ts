@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import certs from "@/config/uidai/certs.json";
 import type { Caller } from "@/src/server/http/caller";
 import {
+  cardFingerprint,
   checkSecureQr,
   compareNames,
   MAX_QR_DIGITS,
@@ -24,14 +25,14 @@ const other = keyPair();
 const KEY: PinnedKey = { version: "test-1", key: signer.publicKey, test: true };
 const OTHER: PinnedKey = { version: "other", key: other.publicKey, test: false };
 
-function fields(name: string, { versioned = true } = {}) {
+function fields(name: string, { versioned = true, stamp = "20261125101500123", dob = "01-01-1990" } = {}) {
   const sep = Buffer.from([255]);
   const text = [
     ...(versioned ? ["V2"] : []),
     "3",
-    "4821" + "20261125101500123",
+    "4821" + stamp,
     name,
-    "01-01-1990",
+    dob,
     "M",
     "S/O Demo",
     "Jammu",
@@ -47,7 +48,10 @@ function toDecimal(bytes: Buffer): string {
   return BigInt(`0x${bytes.toString("hex")}`).toString(10);
 }
 
-function makeQr(name: string, opts: { key?: KeyObject; versioned?: boolean; tamper?: boolean } = {}) {
+function makeQr(
+  name: string,
+  opts: { key?: KeyObject; versioned?: boolean; tamper?: boolean; stamp?: string; dob?: string } = {},
+) {
   const signed = fields(name, opts);
   const signature = sign("sha256", signed, opts.key ?? signer.privateKey);
   const data = Buffer.concat([signed, signature]);
@@ -121,6 +125,36 @@ describe("checkSecureQr", () => {
   });
 });
 
+const FP_KEY = Buffer.alloc(32, 7);
+
+describe("card fingerprint (one card, one account)", () => {
+  const fp = (qr: string, key = FP_KEY) => {
+    const r = checkSecureQr(qr, [KEY], "Ravi Kumar", key);
+    return r.verdict === "rejected" ? null : r.fingerprint;
+  };
+
+  it("is the same for every QR of one card, so a new download can't dodge it", () => {
+    const a = fp(makeQr("Ravi Kumar"));
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(fp(makeQr("Ravi Kumar", { stamp: "20261203090000000" }))).toBe(a);
+    expect(fp(makeQr("Ravi Kumar", { versioned: false }))).toBe(a);
+  });
+
+  it("differs for another person or another key", () => {
+    const a = fp(makeQr("Ravi Kumar"))!;
+    expect(fp(makeQr("Ravi Kumar", { dob: "02-02-1991" }))).not.toBe(a);
+    expect(fp(makeQr("Ravi Kumar"), Buffer.alloc(32, 9))).not.toBe(a);
+  });
+
+  it("is left out without a key", () => {
+    expect(checkSecureQr(makeQr("Ravi Kumar"), [KEY], "Ravi Kumar")).not.toHaveProperty("fingerprint");
+  });
+
+  it("works when a card has no date of birth or gender fields", () => {
+    expect(cardFingerprint({ name: "Ravi Kumar", reference: "4821x", dob: "", gender: "" }, FP_KEY)).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
 describe("compareNames", () => {
   it.each([
     ["Ravi Kumar", "ravi  kumar", "same"],
@@ -166,7 +200,7 @@ const users = vi.hoisted(() => ({ findUser: vi.fn() }));
 vi.mock("@/src/server/users/users.repository", () => users);
 const repo = vi.hoisted(() => ({ recordAadhaarCheck: vi.fn() }));
 vi.mock("@/src/server/aadhaar/aadhaar.repository", () => repo);
-const keys = vi.hoisted(() => ({ aadhaarKeys: vi.fn() }));
+const keys = vi.hoisted(() => ({ aadhaarKeys: vi.fn(), aadhaarFingerprintKey: vi.fn() }));
 vi.mock("@/src/server/aadhaar/keys", () => keys);
 
 const { POST, GET } = (await import("@/src/server/routes")).routeAt("/api/v1/verify/aadhaar-qr");
@@ -187,8 +221,9 @@ describe("POST /api/v1/verify/aadhaar-qr", () => {
     vi.stubEnv("FEATURE_AADHAAR_QR", "true");
     fakeCaller = { userId: "user_driver", role: "driver" };
     users.findUser.mockResolvedValue({ id: "user_driver", display_name: "Ravi Kumar" });
-    repo.recordAadhaarCheck.mockResolvedValue("aadhaar_qr");
+    repo.recordAadhaarCheck.mockResolvedValue({ verification_level: "aadhaar_qr", outcome: "recorded" });
     keys.aadhaarKeys.mockReturnValue([KEY]);
+    keys.aadhaarFingerprintKey.mockReturnValue(FP_KEY);
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -218,7 +253,13 @@ describe("POST /api/v1/verify/aadhaar-qr", () => {
     });
     expect(repo.recordAadhaarCheck).toHaveBeenCalledWith(
       {},
-      expect.objectContaining({ verdict: "verified", last4: "4821", certVersion: "test-1", consentVersion: AADHAAR_CONSENT_VERSION }),
+      expect.objectContaining({
+        verdict: "verified",
+        last4: "4821",
+        certVersion: "test-1",
+        consentVersion: AADHAAR_CONSENT_VERSION,
+        fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
+      }),
     );
     const stored = JSON.stringify(repo.recordAadhaarCheck.mock.calls[0][1]);
     expect(stored).not.toContain("Ravi");
@@ -232,13 +273,32 @@ describe("POST /api/v1/verify/aadhaar-qr", () => {
     const res = await POST(post(body(makeQr("Sunita Devi"))), noParams);
     expect(res.status).toBe(200);
     expect((await res.json()).data).toMatchObject({ verdict: "rejected", reason: "name" });
-    expect(repo.recordAadhaarCheck.mock.calls[0][1]).toMatchObject({ verdict: "rejected", last4: null });
+    expect(repo.recordAadhaarCheck.mock.calls[0][1]).toMatchObject({ verdict: "rejected", last4: null, fingerprint: null });
+  });
+
+  it("says so when another account already holds the card, and changes nothing", async () => {
+    repo.recordAadhaarCheck.mockResolvedValue({ verification_level: "email", outcome: "card_in_use" });
+    const res = await POST(post(body(makeQr("Ravi Kumar"))), noParams);
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toEqual({
+      verdict: "rejected",
+      reason: "card_in_use",
+      verification_level: "email",
+      test_key: true,
+    });
+  });
+
+  it("is 503 without a fingerprint key, before reading the QR", async () => {
+    keys.aadhaarFingerprintKey.mockReturnValue(null);
+    const res = await POST(post(body(makeQr("Ravi Kumar"))), noParams);
+    expect(res.status).toBe(503);
+    expect(repo.recordAadhaarCheck).not.toHaveBeenCalled();
   });
 
   it.each([
     ["no consent", { qr: "123", consent: false, consent_version: "x" }],
-    ["letters in the QR", { qr: "12ab", consent: true, consent_version: "aadhaar-2026-11-26" }],
-    ["an extra field", { qr: "123", consent: true, consent_version: "aadhaar-2026-11-26", aadhaar: "1234" }],
+    ["letters in the QR", { qr: "12ab", consent: true, consent_version: "aadhaar-2026-12-03" }],
+    ["an extra field", { qr: "123", consent: true, consent_version: "aadhaar-2026-12-03", aadhaar: "1234" }],
     ["an old consent version", { qr: "123", consent: true, consent_version: "old" }],
   ])("rejects %s with 422", async (_label, b) => {
     const res = await POST(post(b), noParams);

@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, createPublicKey, verify as verifySignature, type KeyObject } from "node:crypto";
+import { createHash, createHmac, createPublicKey, verify as verifySignature, type KeyObject } from "node:crypto";
 import { unzipSync } from "node:zlib";
 
 // Aadhaar Secure QR check (BUILD_PROMPT section 11). Pure functions: no
@@ -12,7 +12,14 @@ import { unzipSync } from "node:zlib";
 // separated by byte 255. Version 2 and later start with "V2"…, then the
 // email/mobile indicator; older codes start with the indicator. The fields
 // after that are the reference id (last 4 digits of the Aadhaar number and a
-// timestamp), the name, and the rest of the address, then the photo.
+// timestamp), the name, date of birth, gender, the rest of the address, then
+// the photo.
+//
+// One card, one account: with a fingerprint key the result also carries a
+// keyed fingerprint of the card (HMAC-SHA256 over the card's name, date of
+// birth, gender and last 4 digits). It can't be turned back into those
+// details without the key, and it is the same for every QR of the same card,
+// so the database can see that a card is already used by another account.
 
 export const MAX_QR_DIGITS = 16_000; // real codes are a few thousand digits
 export const MAX_UNZIPPED_BYTES = 64 * 1024; // stops zip bombs
@@ -23,7 +30,13 @@ export type Verdict = "verified" | "manual_review" | "rejected";
 export type RejectReason = "not_a_number" | "too_long" | "unreadable" | "signature" | "layout" | "name";
 export type PinnedKey = { version: string; key: KeyObject; test: boolean };
 export type CheckResult =
-  | { verdict: "verified" | "manual_review"; last4: string; certVersion: string; testKey: boolean }
+  | {
+      verdict: "verified" | "manual_review";
+      last4: string;
+      certVersion: string;
+      testKey: boolean;
+      fingerprint?: string; // only when a fingerprint key was given
+    }
   | { verdict: "rejected"; reason: RejectReason; certVersion: string | null; testKey: boolean };
 
 export function decimalToBytes(digits: string): Buffer {
@@ -83,20 +96,30 @@ function leadingFields(data: Buffer, count: number): string[] | null {
   return out.length === count ? out : null;
 }
 
-function nameAndReference(data: Buffer): { name: string; reference: string } | null {
+type CardFields = { name: string; reference: string; dob: string; gender: string };
+
+function cardFields(data: Buffer): CardFields | null {
   const first = leadingFields(data, 1);
   if (!first) return null;
   const versioned = first[0].startsWith("V");
-  // V2+: version, indicator, reference, name. Older: indicator, reference, name.
-  const fields = leadingFields(data, versioned ? 4 : 3);
+  // V2+: version, indicator, reference, name, dob, gender.
+  // Older: indicator, reference, name, dob, gender.
+  const skip = versioned ? 2 : 1;
+  const fields = leadingFields(data, skip + 4) ?? leadingFields(data, skip + 2);
   if (!fields) return null;
-  const [reference, rawName] = versioned ? [fields[2], fields[3]] : [fields[1], fields[2]];
   // Text fields are UTF-8 (names can be in any Indian script).
-  const name = Buffer.from(rawName, "latin1").toString("utf8");
-  return { name, reference };
+  const text = (i: number) => Buffer.from(fields[skip + i] ?? "", "latin1").toString("utf8").trim();
+  return { reference: fields[skip], name: text(1), dob: text(2), gender: text(3) };
 }
 
-export function checkSecureQr(qr: string, keys: PinnedKey[], profileName: string): CheckResult {
+// The card's fingerprint: the same for every QR of one card (the reference's
+// timestamp is left out), different for every other card.
+export function cardFingerprint(card: CardFields, key: Buffer): string {
+  const parts = ["routeguard-aadhaar-v1", normaliseName(card.name), card.dob, card.gender.toUpperCase(), card.reference.slice(0, 4)];
+  return createHmac("sha256", key).update(parts.join("\u001f")).digest("hex");
+}
+
+export function checkSecureQr(qr: string, keys: PinnedKey[], profileName: string, fingerprintKey?: Buffer): CheckResult {
   const rejected = (reason: RejectReason, key: PinnedKey | null = null): CheckResult => ({
     verdict: "rejected",
     reason,
@@ -126,7 +149,7 @@ export function checkSecureQr(qr: string, keys: PinnedKey[], profileName: string
   });
   if (!key) return rejected("signature");
 
-  const parsed = nameAndReference(signed);
+  const parsed = cardFields(signed);
   if (!parsed || !/^\d{4}/.test(parsed.reference)) return rejected("layout", key);
   const last4 = parsed.reference.slice(0, 4);
 
@@ -137,6 +160,7 @@ export function checkSecureQr(qr: string, keys: PinnedKey[], profileName: string
     last4,
     certVersion: key.version,
     testKey: key.test,
+    ...(fingerprintKey ? { fingerprint: cardFingerprint(parsed, fingerprintKey) } : {}),
   };
 }
 
