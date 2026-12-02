@@ -12,7 +12,7 @@
 
 begin;
 
-select plan(259);
+select plan(274);
 
 -- ===========================================================================
 -- Fixtures (as the owner, so RLS doesn't apply)
@@ -944,8 +944,11 @@ select throws_ok($$ select * from private.record_aadhaar_check('verified', '48a1
   '22023', null::text, 'aadhaar: last4 must be 4 digits');
 select is((select verification_level from private.record_aadhaar_check('rejected', null, 'aadhaar-2026-11-25', 'test')),
   'email', 'aadhaar: a rejected check leaves the level as it was');
-select is((select verification_level from private.record_aadhaar_check('verified', '4821', 'aadhaar-2026-11-25', 'test', 'req-pgtap-aadhaar')),
-  'aadhaar_qr', 'aadhaar: a verified check raises the driver to aadhaar_qr');
+select throws_ok($$ select * from private.record_aadhaar_check('verified', '4821', 'aadhaar-2026-11-25', 'test') $$,
+  '22023', null::text, 'aadhaar: a verified check needs the card fingerprint');
+select is((select verification_level || ' ' || outcome from private.record_aadhaar_check('verified', '4821', 'aadhaar-2026-11-25', 'test',
+  'req-pgtap-aadhaar', repeat('a', 64))),
+  'aadhaar_qr recorded', 'aadhaar: a verified check raises the driver to aadhaar_qr');
 select is((select status || ' ' || outcome from private.submit_report('00000000-0000-4000-8000-0000000000c8',
   'snow_ice', 33.4000, 75.1900, 5::smallint, null, null, (select j from report_rules))),
   'confirmed created', 'reports: after the Aadhaar check the same driver can post, confirmed at once');
@@ -955,6 +958,55 @@ select is((select string_agg(verdict::text || ':' || coalesce(last4, '-'), ',' o
   'rejected:-,verified:4821', 'aadhaar: only the verdict and last 4 are stored, none for a rejection');
 select is((select count(*) from public.audit_log where action = 'verification.aadhaar_qr' and request_id = 'req-pgtap-aadhaar'),
   1::bigint, 'aadhaar: the check is audited');
+
+-- One card, one account (20261203010000_aadhaar_one_card.sql)
+select is((select user_id from public.aadhaar_holds where fingerprint = repeat('a', 64)), 'user_testdriver3',
+  'aadhaar: the card is held by the account it checked');
+set local role authenticated;
+select throws_ok($$ select count(*) from public.aadhaar_holds $$, '42501', null::text,
+  'aadhaar: nobody signed in can read which account holds which card');
+set local request.jwt.claims = '{"sub": "user_testdriver", "role": "authenticated", "metadata": {"role": "driver"}}';
+select is((select outcome from private.record_aadhaar_check('verified', '4821', 'aadhaar-2026-11-25', 'test',
+  'req-pgtap-card-in-use', repeat('a', 64))),
+  'card_in_use', 'aadhaar: the same card cannot check a second account');
+select is((select outcome from private.record_aadhaar_check('manual_review', '4821', 'aadhaar-2026-11-25', 'test',
+  null, repeat('a', 64))),
+  'card_in_use', 'aadhaar: nor send it to manual review');
+set local role postgres;
+select isnt((select verification_level::text from public.users where id = 'user_testdriver'), 'aadhaar_qr',
+  'aadhaar: the second account is not raised');
+select is((select count(*) from public.audit_log where action = 'verification.aadhaar_card_in_use'
+           and target_id = 'user_testdriver3' and request_id = 'req-pgtap-card-in-use'),
+  1::bigint, 'aadhaar: the audit log names the account holding the card');
+
+-- A new name removes "Aadhaar checked"; the card stays held.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "user_testdriver3", "role": "authenticated", "metadata": {"role": "driver"}}';
+update public.users set display_name = 'Someone else' where id = 'user_testdriver3';
+set local role postgres;
+select is((select verification_level::text from public.users where id = 'user_testdriver3'), 'email',
+  'aadhaar: changing the name drops aadhaar_qr (no agent vouch, so email)');
+select is((select count(*) from public.audit_log where action = 'verification.aadhaar_dropped' and target_id = 'user_testdriver3'),
+  1::bigint, 'aadhaar: the drop is audited');
+select is((select count(*) from public.aadhaar_holds where user_id = 'user_testdriver3'), 1::bigint,
+  'aadhaar: the card stays with the account, so they can scan again');
+
+-- TCU releases the card.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "user_testdriver3", "role": "authenticated", "metadata": {"role": "driver"}}';
+select throws_ok($$ select * from public.tcu_release_aadhaar('user_testdriver3', 'Releasing my own card') $$,
+  '42501', null::text, 'aadhaar release: only TCU');
+set local request.jwt.claims = '{"sub": "user_testadmin", "role": "authenticated", "metadata": {"role": "admin"}}';
+select throws_ok($$ select * from public.tcu_release_aadhaar('user_testdriver3', 'ok') $$,
+  '22023', null::text, 'aadhaar release: needs a reason of 5 characters or more');
+select is((select released from public.tcu_release_aadhaar('user_testdriver3', 'The cardholder called TCU', 'req-pgtap-release')),
+  1, 'aadhaar release: TCU frees the card');
+set local role postgres;
+select is((select count(*) from public.aadhaar_holds where user_id = 'user_testdriver3'), 0::bigint,
+  'aadhaar release: the hold is gone');
+select is((select count(*) from public.audit_log where action = 'verification.aadhaar_released'
+           and target_id = 'user_testdriver3' and reason = 'The cardholder called TCU'),
+  1::bigint, 'aadhaar release: audited with the reason');
 
 -- Account deletion
 set local role authenticated;
