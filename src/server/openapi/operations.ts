@@ -9,7 +9,13 @@ import { AADHAAR_CONSENT_VERSION, aadhaarQrBody } from "@/src/server/aadhaar/aad
 import { z } from "zod";
 import { adviceRequest } from "@/src/server/advice/advice.schemas";
 import { auditLogQuery } from "@/src/server/audit-log/audit-log.schemas";
-import { acceptInviteBody, createInviteBody } from "@/src/server/fleet/fleet.schemas";
+import {
+  acceptInviteBody,
+  answerRequestBody,
+  createInviteBody,
+  fleetRequestBody,
+  uuidParam,
+} from "@/src/server/fleet/fleet.schemas";
 import type { RateLimitName } from "@/src/server/http/rate-limit";
 import type { Role } from "@/src/server/http/caller";
 import { incidentsQuery } from "@/src/server/incidents/incidents.schemas";
@@ -101,6 +107,8 @@ const USER = "user_2pExampleDriver01";
 const AGENT = "user_2pExampleAgent001";
 const REPORT_ID = "6f1c2a7e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
 const SHIPMENT_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const INVITE_ID = "3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b";
+const REQUEST_ID = "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d";
 const UPDATE_ID = "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b";
 
 const exampleRisk: RiskRow = {
@@ -731,20 +739,43 @@ export const OPERATIONS: Operation[] = [
         description: "Codes.",
         envelope: "list",
         meta: page(1),
-        example: [{ code: "K7MPQ2XR", created_at: T, expires_at: LATER, accepted_at: null, accepted_by_name: null }],
+        example: [
+          {
+            id: INVITE_ID,
+            code_hint: "XR",
+            created_at: T,
+            expires_at: LATER,
+            accepted_at: null,
+            revoked_at: null,
+            accepted_by_name: null,
+          },
+        ],
       },
     },
+    description: "Only the last 2 characters of each code: the code itself is stored as a SHA-256 hash.",
   },
   {
     method: "post",
     path: "/api/v1/agents/invites",
     tag: "Agents",
     summary: "A new code a driver types to join your fleet",
+    description: "The only time the code is shown: it is stored as a hash. Single use, 1 to 30 days.",
     access: ["agent"],
+    rateLimit: "invite",
     body: createInviteBody,
     bodyExample: { days: 7 },
-    success: { 201: { description: "The code.", example: { code: "K7MPQ2XR", expires_at: LATER } } },
-    errors: { 429: "You already have 20 open codes." },
+    success: { 201: { description: "The code.", example: { id: INVITE_ID, code: "K7MPQ2XR", expires_at: LATER } } },
+    errors: { 429: "You already have 20 open codes, or made 10 in the last hour." },
+  },
+  {
+    method: "delete",
+    path: "/api/v1/agents/invites/{id}",
+    tag: "Agents",
+    summary: "Cancel an open invite code",
+    access: ["agent"],
+    params: { id: uuidParam },
+    success: { 204: { description: "Cancelled.", envelope: "none" } },
+    errors: { 404: "Not one of your open codes." },
   },
   {
     method: "post",
@@ -756,7 +787,7 @@ export const OPERATIONS: Operation[] = [
     body: acceptInviteBody,
     bodyExample: { code: "K7MPQ2XR" },
     success: { 200: { description: "Joined, or already joined with this code.", example: { agent_id: AGENT, outcome: "joined" } } },
-    errors: { 404: "Unknown code.", 409: "Used by someone else, or expired." },
+    errors: { 404: "Unknown code.", 409: "Used by someone else, cancelled or expired." },
   },
   {
     method: "get",
@@ -769,9 +800,101 @@ export const OPERATIONS: Operation[] = [
         description: "Drivers.",
         envelope: "list",
         meta: page(1),
-        example: [{ id: USER, display_name: "Bashir", verification_level: "email", location_consent: true }],
+        example: [{ id: USER, display_name: "Bashir", verification_level: "email", location_consent: true, tag: "K7MP" }],
       },
     },
+    description: "`tag` is 4 characters worked out from the account id, to tell two drivers with the same name apart.",
+  },
+  {
+    method: "delete",
+    path: "/api/v1/agents/drivers/{driverId}",
+    tag: "Agents",
+    summary: "Take a driver off your fleet",
+    description:
+      "Your vouch for them goes (back to email; an Aadhaar check stays) and they come off your open shipments, with the last position cleared. Audited.",
+    access: ["agent"],
+    params: { driverId: userId },
+    success: { 200: { description: "Removed.", example: { shipments_unassigned: 1 } } },
+    errors: { 404: "Not a driver in your fleet." },
+  },
+  {
+    method: "get",
+    path: "/api/v1/agents/requests",
+    tag: "Agents",
+    summary: "Your email invites, newest first",
+    description:
+      "`waiting` covers both an email with no driver account and a driver who declined, so the list can't tell you who has an account.",
+    access: ["agent"],
+    success: {
+      200: {
+        description: "Requests.",
+        envelope: "list",
+        meta: page(1),
+        example: [{ id: REQUEST_ID, email_hint: "b•••@gmail.com", status: "waiting", created_at: T, expires_at: LATER }],
+      },
+    },
+  },
+  {
+    method: "post",
+    path: "/api/v1/agents/requests",
+    tag: "Agents",
+    summary: "Invite a driver by the email they sign in with",
+    description:
+      "Same answer whether or not the email has an account or is a driver. The driver sees it on their board for 7 days. Only a masked hint of the email is kept.",
+    access: ["agent"],
+    rateLimit: "invite",
+    body: fleetRequestBody,
+    bodyExample: { email: "bashir@example.com" },
+    success: { 202: { description: "Sent (if there is a driver to send it to).", example: { id: REQUEST_ID, status: "waiting" } } },
+    errors: { 429: "20 waiting requests, or 20 in the last hour.", 503: "Clerk is not reachable right now." },
+  },
+  {
+    method: "delete",
+    path: "/api/v1/agents/requests/{id}",
+    tag: "Agents",
+    summary: "Cancel a waiting email invite",
+    access: ["agent"],
+    params: { id: uuidParam },
+    success: { 204: { description: "Cancelled.", envelope: "none" } },
+    errors: { 404: "Not one of your waiting requests." },
+  },
+  {
+    method: "get",
+    path: "/api/v1/me/fleet-requests",
+    tag: "Agents",
+    summary: "Agents asking you to join their fleet (drivers)",
+    access: ["driver"],
+    success: {
+      200: {
+        description: "Waiting requests.",
+        envelope: "list",
+        meta: page(1),
+        example: [{ id: REQUEST_ID, agent_id: AGENT, agent_name: "Imran Traders", created_at: T, expires_at: LATER }],
+      },
+    },
+  },
+  {
+    method: "post",
+    path: "/api/v1/me/fleet-requests/{id}",
+    tag: "Agents",
+    summary: "Accept or decline an agent's request (drivers)",
+    description: "Accepting moves you to this agent's fleet; a vouch from your old agent goes.",
+    access: ["driver"],
+    params: { id: uuidParam },
+    body: answerRequestBody,
+    bodyExample: { accept: true },
+    success: { 200: { description: "Answered.", example: { agent_id: AGENT, outcome: "joined" } } },
+    errors: { 404: "No such request for you.", 409: "Already answered, cancelled or expired." },
+  },
+  {
+    method: "delete",
+    path: "/api/v1/me/agent",
+    tag: "Agents",
+    summary: "Leave your agent's fleet (drivers)",
+    description: "Their vouch goes and you come off their open shipments. Audited.",
+    access: ["driver"],
+    success: { 200: { description: "Left.", example: { shipments_unassigned: 0 } } },
+    errors: { 404: "You are not in a fleet." },
   },
   {
     method: "post",

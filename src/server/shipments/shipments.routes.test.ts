@@ -2,7 +2,11 @@
 //   GET/POST /api/v1/shipments, GET/PATCH /api/v1/shipments/{id},
 //   POST /api/v1/shipments/{id}/location, GET/POST /api/v1/agents/invites,
 //   POST /api/v1/agents/invites/accept, GET /api/v1/agents/drivers,
-//   POST /api/v1/agents/drivers/{driverId}/vouch.
+//   POST /api/v1/agents/drivers/{driverId}/vouch, and the fleet changes of
+//   3 Dec 2026: DELETE /api/v1/agents/invites/{id}, DELETE
+//   /api/v1/agents/drivers/{driverId}, GET/POST /api/v1/agents/requests,
+//   DELETE /api/v1/agents/requests/{id}, GET /api/v1/me/fleet-requests,
+//   POST /api/v1/me/fleet-requests/{id}, DELETE /api/v1/me/agent.
 // The repositories are faked here; the database rules behind them (RLS, the
 // fleet functions, the driver trigger) are checked in rls.test.sql.
 import { NextRequest } from "next/server";
@@ -45,8 +49,19 @@ const fleetRepo = vi.hoisted(() => ({
   acceptInvite: vi.fn(),
   listDrivers: vi.fn(),
   vouchDriver: vi.fn(),
+  revokeInvite: vi.fn(),
+  removeDriver: vi.fn(),
+  leaveFleet: vi.fn(),
+  requestDriver: vi.fn(),
+  listSentRequests: vi.fn(),
+  cancelRequest: vi.fn(),
+  myRequests: vi.fn(),
+  answerRequest: vi.fn(),
 }));
 vi.mock("@/src/server/fleet/fleet.repository", () => fleetRepo);
+
+const clerkUsers = vi.hoisted(() => ({ clerkUserIdByEmail: vi.fn() }));
+vi.mock("@/src/server/clerk/users", () => clerkUsers);
 
 const shipmentsRoute = (await import("@/src/server/routes")).routeAt("/api/v1/shipments");
 const oneRoute = (await import("@/src/server/routes")).routeAt("/api/v1/shipments/[id]");
@@ -56,6 +71,13 @@ const acceptRoute = (await import("@/src/server/routes")).routeAt("/api/v1/agent
 const driversRoute = (await import("@/src/server/routes")).routeAt("/api/v1/agents/drivers");
 const tokenRoute = (await import("@/src/server/routes")).routeAt("/api/v1/me/realtime-token");
 const vouchRoute = (await import("@/src/server/routes")).routeAt("/api/v1/agents/drivers/[driverId]/vouch");
+const driverRoute = (await import("@/src/server/routes")).routeAt("/api/v1/agents/drivers/[driverId]");
+const inviteRoute = (await import("@/src/server/routes")).routeAt("/api/v1/agents/invites/[id]");
+const requestsRoute = (await import("@/src/server/routes")).routeAt("/api/v1/agents/requests");
+const requestRoute = (await import("@/src/server/routes")).routeAt("/api/v1/agents/requests/[id]");
+const myRequestsRoute = (await import("@/src/server/routes")).routeAt("/api/v1/me/fleet-requests");
+const answerRoute = (await import("@/src/server/routes")).routeAt("/api/v1/me/fleet-requests/[id]");
+const leaveRoute = (await import("@/src/server/routes")).routeAt("/api/v1/me/agent");
 
 const ID = "8c2d4e6f-1a3b-4c5d-8e7f-9a0b1c2d3e4f";
 const AGENT: Caller = { userId: "user_agent1", role: "agent" };
@@ -275,7 +297,7 @@ describe("agent invites and drivers", () => {
     fakeCaller = DRIVER;
     expect((await invitesRoute.POST(req("POST", "/api/v1/agents/invites", {}), none)).status).toBe(403);
     fakeCaller = AGENT;
-    fleetRepo.createInvite.mockResolvedValue({ code: "ABCD2345", expires_at: new Date("2026-12-02T00:00:00Z") });
+    fleetRepo.createInvite.mockResolvedValue({ id: ID, code: "ABCD2345", expires_at: new Date("2026-12-02T00:00:00Z") });
     const res = await invitesRoute.POST(req("POST", "/api/v1/agents/invites", {}), none);
     expect(res.status).toBe(201);
     expect(fleetRepo.createInvite.mock.calls[0][1]).toBe(7);
@@ -323,6 +345,107 @@ describe("agent invites and drivers", () => {
     const res = await acceptRoute.GET(req("GET", "/api/v1/agents/invites/accept"), none);
     expect(res.status).toBe(405);
     expect(res.headers.get("Allow")).toContain("POST");
+  });
+});
+
+describe("fleet changes: cancel, remove, leave, email invites", () => {
+  beforeEach(() => {
+    for (const fn of Object.values(fleetRepo)) fn.mockReset();
+    clerkUsers.clerkUserIdByEmail.mockReset();
+  });
+
+  it("lists invite codes without the code itself", async () => {
+    fakeCaller = AGENT;
+    fleetRepo.listInvites.mockResolvedValue([{ id: ID, code_hint: "XR", created_at: new Date(), revoked_at: null }]);
+    const body = await (await invitesRoute.GET(req("GET", "/api/v1/agents/invites"), none)).json();
+    expect(body.data[0]).not.toHaveProperty("code");
+    expect(body.data[0].code_hint).toBe("XR");
+  });
+
+  it("lets an agent cancel a code by its id", async () => {
+    fakeCaller = DRIVER;
+    expect((await inviteRoute.DELETE(req("DELETE", `/api/v1/agents/invites/${ID}`), withId(ID))).status).toBe(403);
+    fakeCaller = AGENT;
+    fleetRepo.revokeInvite.mockResolvedValue(undefined);
+    expect((await inviteRoute.DELETE(req("DELETE", `/api/v1/agents/invites/${ID}`), withId(ID))).status).toBe(204);
+    expect(fleetRepo.revokeInvite.mock.calls[0][1]).toBe(ID);
+    expect((await inviteRoute.DELETE(req("DELETE", "/api/v1/agents/invites/x"), withId("x"))).status).toBe(404);
+    fleetRepo.revokeInvite.mockRejectedValue(new NotFoundError("No open invite code with this id."));
+    expect((await inviteRoute.DELETE(req("DELETE", `/api/v1/agents/invites/${ID}`), withId(ID))).status).toBe(404);
+  });
+
+  it("lets an agent remove a driver, with the request id for the audit log", async () => {
+    fakeCaller = AGENT;
+    fleetRepo.removeDriver.mockResolvedValue({ shipments_unassigned: 2 });
+    const ctx = { params: Promise.resolve({ driverId: "user_driver1" }) };
+    const res = await driverRoute.DELETE(req("DELETE", "/api/v1/agents/drivers/user_driver1"), ctx);
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.shipments_unassigned).toBe(2);
+    const [, driver, requestId] = fleetRepo.removeDriver.mock.calls[0];
+    expect(driver).toBe("user_driver1");
+    expect(requestId).toBe(res.headers.get("X-Request-Id"));
+    const bad = { params: Promise.resolve({ driverId: "x'; drop" }) };
+    expect((await driverRoute.DELETE(req("DELETE", "/api/v1/agents/drivers/x"), bad)).status).toBe(404);
+    fakeCaller = DRIVER;
+    expect((await driverRoute.DELETE(req("DELETE", "/api/v1/agents/drivers/user_driver1"), ctx)).status).toBe(403);
+  });
+
+  it("lets a driver leave their fleet", async () => {
+    fakeCaller = AGENT;
+    expect((await leaveRoute.DELETE(req("DELETE", "/api/v1/me/agent"), none)).status).toBe(403);
+    fakeCaller = DRIVER;
+    fleetRepo.leaveFleet.mockResolvedValue({ shipments_unassigned: 0 });
+    expect((await leaveRoute.DELETE(req("DELETE", "/api/v1/me/agent"), none)).status).toBe(200);
+    fleetRepo.leaveFleet.mockRejectedValue(new NotFoundError("You are not in an agent's fleet."));
+    expect((await leaveRoute.DELETE(req("DELETE", "/api/v1/me/agent"), none)).status).toBe(404);
+  });
+
+  it("answers an email invite the same way whether or not the email is a driver", async () => {
+    fakeCaller = AGENT;
+    fleetRepo.requestDriver.mockResolvedValue(ID);
+    clerkUsers.clerkUserIdByEmail.mockResolvedValueOnce("user_driver1").mockResolvedValueOnce(null);
+    const known = await requestsRoute.POST(req("POST", "/api/v1/agents/requests", { email: " Bashir@Example.com " }), none);
+    const unknown = await requestsRoute.POST(req("POST", "/api/v1/agents/requests", { email: "nobody@example.com" }), none);
+    expect(known.status).toBe(202);
+    expect(unknown.status).toBe(202);
+    expect(await known.json()).toEqual(await unknown.json());
+    expect(clerkUsers.clerkUserIdByEmail.mock.calls[0][0]).toBe("bashir@example.com");
+    // Only a masked hint reaches the database.
+    expect(fleetRepo.requestDriver.mock.calls[0].slice(1)).toEqual(["user_driver1", "b•••@example.com"]);
+    expect(fleetRepo.requestDriver.mock.calls[1].slice(1)).toEqual([null, "n•••@example.com"]);
+  });
+
+  it("refuses an email invite that isn't an email, or from a non-agent", async () => {
+    fakeCaller = AGENT;
+    expect((await requestsRoute.POST(req("POST", "/api/v1/agents/requests", { email: "not-an-email" }), none)).status).toBe(422);
+    expect((await requestsRoute.POST(req("POST", "/api/v1/agents/requests", { email: "a@b.co", x: 1 }), none)).status).toBe(422);
+    fakeCaller = DRIVER;
+    expect((await requestsRoute.POST(req("POST", "/api/v1/agents/requests", { email: "a@b.co" }), none)).status).toBe(403);
+    expect(clerkUsers.clerkUserIdByEmail).not.toHaveBeenCalled();
+  });
+
+  it("lists and cancels the agent's email invites", async () => {
+    fakeCaller = AGENT;
+    fleetRepo.listSentRequests.mockResolvedValue([{ id: ID, email_hint: "b•••@example.com", status: "waiting" }]);
+    expect((await requestsRoute.GET(req("GET", "/api/v1/agents/requests"), none)).status).toBe(200);
+    fleetRepo.cancelRequest.mockResolvedValue(undefined);
+    expect((await requestRoute.DELETE(req("DELETE", `/api/v1/agents/requests/${ID}`), withId(ID))).status).toBe(204);
+    expect((await requestRoute.DELETE(req("DELETE", "/api/v1/agents/requests/1"), withId("1"))).status).toBe(404);
+  });
+
+  it("lets a driver see and answer requests", async () => {
+    fakeCaller = DRIVER;
+    fleetRepo.myRequests.mockResolvedValue([{ id: ID, agent_id: "user_agent1", agent_name: "Imran" }]);
+    expect((await myRequestsRoute.GET(req("GET", "/api/v1/me/fleet-requests"), none)).status).toBe(200);
+    fleetRepo.answerRequest.mockResolvedValue({ agent_id: "user_agent1", outcome: "joined" });
+    const res = await answerRoute.POST(req("POST", `/api/v1/me/fleet-requests/${ID}`, { accept: true }), withId(ID));
+    expect(res.status).toBe(200);
+    expect(fleetRepo.answerRequest.mock.calls[0].slice(1)).toEqual([ID, true]);
+    expect((await answerRoute.POST(req("POST", `/api/v1/me/fleet-requests/${ID}`, { accept: "yes" }), withId(ID))).status).toBe(422);
+    fleetRepo.answerRequest.mockRejectedValue(new ConflictError("This request was already answered, cancelled or has expired."));
+    expect((await answerRoute.POST(req("POST", `/api/v1/me/fleet-requests/${ID}`, { accept: false }), withId(ID))).status).toBe(409);
+    fakeCaller = AGENT;
+    expect((await answerRoute.POST(req("POST", `/api/v1/me/fleet-requests/${ID}`, { accept: true }), withId(ID))).status).toBe(403);
   });
 });
 
