@@ -32,6 +32,7 @@ const repo = vi.hoisted(() => ({
   deleteOwnAccount: vi.fn(),
   listUsersByApproval: vi.fn(),
   tcuReviewUser: vi.fn(),
+  tcuReleaseAadhaar: vi.fn(),
 }));
 vi.mock("@/src/server/users/users.repository", () => repo);
 
@@ -46,6 +47,7 @@ const { POST: postOnboarding } = (await import("@/src/server/routes")).routeAt("
 const { PATCH: patchRole } = (await import("@/src/server/routes")).routeAt("/api/v1/admin/users/[id]/role");
 const { GET: listUsers } = (await import("@/src/server/routes")).routeAt("/api/v1/admin/users");
 const { POST: postReview } = (await import("@/src/server/routes")).routeAt("/api/v1/admin/users/[id]/review");
+const { POST: postRelease } = (await import("@/src/server/routes")).routeAt("/api/v1/admin/users/[id]/aadhaar-release");
 
 const DRIVER_ROW = {
   id: "user_new1",
@@ -537,3 +539,46 @@ describe("DELETE /api/v1/me", () => {
   });
 });
 
+
+describe("POST /api/v1/admin/users/{id}/aadhaar-release", () => {
+  const path = "/api/v1/admin/users/user_target1/aadhaar-release";
+  const goodBody = { reason: "The cardholder called TCU" };
+
+  beforeEach(() => {
+    fakeCaller = { userId: "user_admin1", role: "admin" };
+    repo.tcuReleaseAadhaar.mockResolvedValue({ released: 1, verification_level: "email" });
+  });
+
+  it("frees the card with the reason and request id", async () => {
+    const res = await postRelease(jsonRequest("POST", path, goodBody), target("user_target1"));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toEqual({ released: 1, verification_level: "email" });
+    expect(repo.tcuReleaseAadhaar).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ targetId: "user_target1", reason: "The cardholder called TCU", requestId: expect.any(String) }),
+    );
+  });
+
+  it("is TCU only", async () => {
+    fakeCaller = { userId: "user_agent1", role: "agent" };
+    expect((await postRelease(jsonRequest("POST", path, goodBody), target("user_target1"))).status).toBe(403);
+    fakeCaller = null;
+    expect((await postRelease(jsonRequest("POST", path, goodBody), target("user_target1"))).status).toBe(401);
+    expect(repo.tcuReleaseAadhaar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no reason", {}],
+    ["a reason under 5 characters", { reason: "ok" }],
+    ["an extra field", { reason: "The cardholder called TCU", level: "official" }],
+  ])("is 422 with %s", async (_label, body) => {
+    const res = await postRelease(jsonRequest("POST", path, body), target("user_target1"));
+    expect(res.status).toBe(422);
+    expect(repo.tcuReleaseAadhaar).not.toHaveBeenCalled();
+  });
+
+  it("is 404 for a malformed user id", async () => {
+    const res = await postRelease(jsonRequest("POST", "/api/v1/admin/users/x/aadhaar-release", goodBody), target("x"));
+    expect(res.status).toBe(404);
+  });
+});

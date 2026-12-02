@@ -198,7 +198,9 @@ export function AadhaarCard({ me, onVerified }: { me: MeProfile; onVerified: () 
               ? t("verified")
               : result.verdict === "manual_review"
                 ? t("close")
-                : t(`reason.${result.reason === "name" || result.reason === "signature" ? result.reason : "unreadable"}`)}
+                : t(
+                    `reason.${result.reason === "name" || result.reason === "signature" || result.reason === "card_in_use" ? result.reason : "unreadable"}`,
+                  )}
           </Notice>
           {result.verdict !== "verified" && (
             <button type="button" className={quietButtonClass} onClick={() => setStep("intro")}>

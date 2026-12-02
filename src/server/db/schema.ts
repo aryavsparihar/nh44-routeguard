@@ -46,6 +46,12 @@ export const verificationLevel = pgEnum("verification_level", ["none", "email", 
 export const verificationMethod = pgEnum("verification_method", ["agent_vouch", "aadhaar_qr", "admin"]);
 export const verificationVerdict = pgEnum("verification_verdict", ["verified", "manual_review", "rejected"]);
 
+export const aadhaarHolds = pgTable("aadhaar_holds", {
+  fingerprint: text().primaryKey(),
+  user_id: text().notNull(),
+  created_at: timestamp({ withTimezone: true, mode: "date" }).default(sql`now()`).notNull(),
+}).enableRLS();
+
 export const agentInvites = pgTable("agent_invites", {
   code: text().primaryKey(),
   agent_id: text().notNull(),

@@ -36,6 +36,9 @@ const ACTIONS = {
   "driver.joined_agent": "driverJoinedAgent",
   "driver.vouched": "driverVouched",
   "verification.aadhaar_qr": "aadhaarChecked",
+  "verification.aadhaar_dropped": "aadhaarDropped",
+  "verification.aadhaar_card_in_use": "aadhaarCardInUse",
+  "verification.aadhaar_released": "aadhaarReleased",
 } as const;
 type Action = keyof typeof ACTIONS;
 const ROLES = ["grower", "trader", "agent", "driver", "police", "admin"] as const;

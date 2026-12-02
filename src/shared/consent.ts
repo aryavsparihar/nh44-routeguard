@@ -2,7 +2,7 @@
 // (location sharing, identity checks) stores the version the person agreed
 // to (BUILD_PROMPT section 10.8). Change it whenever the notice's meaning
 // changes.
-export const PRIVACY_VERSION = "2026-11-29";
+export const PRIVACY_VERSION = "2026-12-03";
 
 // The version of the terms of use (/terms). A new account sends it back when
 // the person ticks "I agree" at onboarding, and the database keeps it with

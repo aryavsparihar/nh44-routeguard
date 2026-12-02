@@ -15,8 +15,10 @@ import {
   patchMeBody,
   reviewBody,
   roleChangeBody,
+  aadhaarReleaseBody,
   usersListQuery,
 } from "@/src/server/users/users.schemas";
+import { tcuReleaseAadhaar } from "@/src/server/users/users.repository";
 import {
   changeRole,
   deleteMe,
@@ -126,4 +128,29 @@ const setRole = withApi<{ id: string }>(
   },
 );
 
-export const usersController = { showMe, editMe, closeAccount, finishOnboarding, realtimeToken, listForAdmin, review, setRole };
+// POST /api/v1/admin/users/{id}/aadhaar-release: TCU frees the Aadhaar card
+// an account holds, with a written reason (one card, one account). Used when
+// someone's check says their card is used on another account: the audit log
+// names that account ("Aadhaar card already used"). If the account was
+// "Aadhaar checked", it falls back to vouched or email. Audited. TCU only.
+// → 200 { released: number of cards freed, verification_level }.
+const releaseAadhaar = withApi<{ id: string }>(
+  { access: ["admin"], rateLimit: "review" },
+  async ({ req, params, requestId }) => {
+    checkUserId(params.id);
+    const input = await readJson(req, aadhaarReleaseBody);
+    return ok(await tcuReleaseAadhaar(await getDb(), { targetId: params.id, reason: input.reason, requestId }));
+  },
+);
+
+export const usersController = {
+  showMe,
+  editMe,
+  closeAccount,
+  finishOnboarding,
+  realtimeToken,
+  listForAdmin,
+  review,
+  setRole,
+  releaseAadhaar,
+};

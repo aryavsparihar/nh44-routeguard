@@ -54,6 +54,7 @@ import {
   patchMeBody,
   reviewBody,
   roleChangeBody,
+  aadhaarReleaseBody,
   usersListQuery,
 } from "@/src/server/users/users.schemas";
 
@@ -789,7 +790,7 @@ export const OPERATIONS: Operation[] = [
     tag: "Agents",
     summary: "Optional Aadhaar Secure QR check (raises you to aadhaar_qr)",
     description:
-      "Behind `FEATURE_AADHAAR_QR` (404 when off). Send the digits your camera read from the Secure QR on an Aadhaar card or e-Aadhaar, with the consent tick. The server checks UIDAI's RSA signature against the pinned certificate (`config/uidai/certs.json`), reads the name and compares it with your profile name, and stores only the verdict, the last 4 digits, the consent version and the certificate version. The QR, name, date of birth, address and photo are never stored or logged. `test_key: true` means the demo key signed it (only when `AADHAAR_ALLOW_TEST_CERT=true`). Never send an Aadhaar number.",
+      "Behind `FEATURE_AADHAAR_QR` (404 when off). Send the digits your camera read from the Secure QR on an Aadhaar card or e-Aadhaar, with the consent tick. The server checks UIDAI's RSA signature against the pinned certificate (`config/uidai/certs.json`), reads the name and compares it with your profile name, and stores only the verdict, the last 4 digits, the consent version, the certificate version and a keyed fingerprint of the card (HMAC-SHA256 of its name, date of birth, gender and last 4 digits under a server secret). The QR, name, date of birth, address and photo are never stored or logged. One card, one account: if another account holds the card, the answer is `verdict: rejected`, `reason: card_in_use` and nothing changes; TCU can release a card. Changing your name later removes the Aadhaar level. `test_key: true` means the demo key signed it (only when `AADHAAR_ALLOW_TEST_CERT=true`). Never send an Aadhaar number.",
     access: ["driver", "agent"],
     rateLimit: "verification",
     body: aadhaarQrBody,
@@ -803,7 +804,7 @@ export const OPERATIONS: Operation[] = [
     errors: {
       404: "The Aadhaar check is not turned on.",
       409: "Finish onboarding first.",
-      503: "No UIDAI certificate is pinned on this server.",
+      503: "No UIDAI certificate is pinned, or no card fingerprint key is set, on this server.",
     },
   },
 
@@ -921,6 +922,26 @@ export const OPERATIONS: Operation[] = [
       200: {
         description: "Changed. The user's session picks it up within about a minute.",
         example: { id: USER, old_role: "driver", role: "agent", token_refresh_needed: true },
+      },
+    },
+    errors: { 404: "No such user." },
+  },
+  {
+    method: "post",
+    path: "/api/v1/admin/users/{id}/aadhaar-release",
+    tag: "Admin",
+    summary: "TCU frees the Aadhaar card an account holds, with a reason (audited)",
+    description:
+      "One Aadhaar card, one account. When someone's check answers `card_in_use`, the audit log names the account holding the card (\"Aadhaar card already used\"). TCU can free it here; if that account was Aadhaar-checked it falls back to vouched or email.",
+    access: ["admin"],
+    rateLimit: "review",
+    params: { id: clerkUserId },
+    body: aadhaarReleaseBody,
+    bodyExample: { reason: "The cardholder called TCU; this account was not theirs." },
+    success: {
+      200: {
+        description: "Done. `released` is how many cards were freed (0 if none was held).",
+        example: { released: 1, verification_level: "email" },
       },
     },
     errors: { 404: "No such user." },

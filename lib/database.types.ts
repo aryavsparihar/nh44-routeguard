@@ -14,6 +14,32 @@ export type Database = {
   }
   public: {
     Tables: {
+      aadhaar_holds: {
+        Row: {
+          created_at: string
+          fingerprint: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          fingerprint: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          fingerprint?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aadhaar_holds_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_invites: {
         Row: {
           accepted_at: string | null
@@ -1099,6 +1125,13 @@ export type Database = {
           p_target: string
         }
         Returns: Database["public"]["Enums"]["user_role"]
+      }
+      tcu_release_aadhaar: {
+        Args: { p_reason: string; p_request_id?: string; p_user: string }
+        Returns: {
+          released: number
+          verification_level: string
+        }[]
       }
       tcu_review_user: {
         Args: {
