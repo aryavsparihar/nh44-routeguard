@@ -18,7 +18,10 @@ export function useReplayText() {
   // The incident date at noon IST, so it is the same day in India.
   const date = (r: ReplaySummary) => formatDate(new Date(`${r.date}T12:00:00+05:30`), locale);
   const hazard = (r: ReplaySummary) => (isHazard(r.hazard) ? t(`hazard.${r.hazard}`) : r.hazard);
-  return { date, hazard };
+  // The place in the reader's language (screen readers read Hindi text with
+  // a Hindi voice); a replay we have no translation for keeps its own name.
+  const place = (r: ReplaySummary) => (t.has(`replay.places.${r.id}`) ? t(`replay.places.${r.id}`) : r.place);
+  return { date, hazard, place };
 }
 
 export function ReplayPicker({
@@ -44,7 +47,7 @@ export function ReplayPicker({
         <option value="">{t("replay.live")}</option>
         {replays.map((r) => (
           <option key={r.id} value={r.id}>
-            {t("replay.option", { date: isolate(text.date(r)), hazard: text.hazard(r), place: isolate(r.place) })}
+            {t("replay.option", { date: isolate(text.date(r)), hazard: text.hazard(r), place: isolate(text.place(r)) })}
           </option>
         ))}
       </select>
@@ -67,7 +70,7 @@ export function ReplayBanner({ replay, onBack }: { replay: ReplaySummary; onBack
         {t("replay.bannerTitle")}
       </h2>
       <p>
-        {t("replay.bannerText", { date: isolate(text.date(replay)), place: isolate(replay.place) })}{" "}
+        {t("replay.bannerText", { date: isolate(text.date(replay)), place: isolate(text.place(replay)) })}{" "}
         {t("replay.reported", { hazard: text.hazard(replay) })}
       </p>
       <p className="text-sm">
