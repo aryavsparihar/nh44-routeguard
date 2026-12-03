@@ -92,7 +92,17 @@ export function readQuery<Schema extends z.ZodType>(
   req: Request,
   schema: Schema,
 ): z.output<Schema> {
-  const params = Object.fromEntries(new URL(req.url).searchParams);
+  const search = new URL(req.url).searchParams;
+  // "?horizon=0&horizon=12" would silently keep the last value: a name given
+  // twice is a bad query, not a guess.
+  const repeated = [...new Set([...search.keys()].filter((k, i, all) => all.indexOf(k) !== i))];
+  if (repeated.length) {
+    throw new BadRequestError(
+      "The query string is not valid.",
+      repeated.map((path) => ({ path, message: "Give this only once." })),
+    );
+  }
+  const params = Object.fromEntries(search);
   const result = schema.safeParse(params);
   if (!result.success) {
     throw new BadRequestError(

@@ -482,6 +482,17 @@
       "daysMore": "{count, plural, one {With # more day since picking} other {With # more days since picking}}: {decision}",
       "light": "With a light truck: {decision}",
       "heavy": "With a heavy truck: {decision}"
+    },
+    "varieties": {
+      "delicious": "Delicious",
+      "kullu_delicious": "Kullu Delicious",
+      "maharaji": "Maharaji",
+      "ambri": "Ambri"
+    },
+    "destinations": {
+      "azadpur": "Azadpur (Delhi)",
+      "narwal": "Narwal (Jammu)",
+      "parimpora": "Parimpora (Srinagar)"
     }
   },
   "admin": {
@@ -1240,6 +1251,25 @@
     "sourceWeather": "Weather: Open-Meteo (archived forecasts and ERA5)",
     "generated": "Model {model}, run on {date}.",
     "notRun": "The backtest hasn't been run yet."
+  },
+  "status": {
+    "title": "Risk job status",
+    "intro": "The newest hourly run, for now (0 h). A check page for the team.",
+    "loading": "Loading the newest run…",
+    "dbError": "Couldn't read the risk scores: the database isn't connected or can't be reached.",
+    "noRun": "The risk job hasn't run yet.",
+    "noTime": "The newest run has no time.",
+    "lastRun": "Last run: {time} (India time) · {minutes, plural, one {# minute ago} other {# minutes ago}} · model {model}",
+    "stale": "Older than {minutes} minutes: check the risk job on GitHub Actions.",
+    "colZone": "Zone",
+    "colScore": "Score",
+    "colRange": "Range",
+    "colLevel": "Level",
+    "colHazard": "Main hazard",
+    "colConfidence": "Confidence",
+    "colReason": "Reason",
+    "none": "None",
+    "tableLabel": "Newest scores for the six zones"
   },
   "zoneNames": {
     "z1": "Jammu → Udhampur (Jakhani)",

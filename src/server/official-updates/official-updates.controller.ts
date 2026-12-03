@@ -5,6 +5,7 @@ import { getDb } from "@/src/server/db";
 import { readJson, readQuery } from "@/src/server/http/body";
 import { NotFoundError } from "@/src/server/http/errors";
 import { requireCaller } from "@/src/server/http/guards";
+import { clearRoadStatusCache } from "@/src/server/road-status/road-status.service";
 import { created, list, ok } from "@/src/server/http/responses";
 import { withApi } from "@/src/server/http/with-api";
 import {
@@ -61,6 +62,7 @@ const listHistory = withApi({ access: ["admin"] }, async ({ req }) => {
 const createUpdate = withApi({ access: ["admin"] }, async ({ req, caller, requestId }) => {
   const input = await readJson(req, createUpdateBody);
   const row = await insertUpdate(await getDb(), requireCaller(caller).userId, input, { requestId });
+  clearRoadStatusCache(); // a closure counts in the next advice at once
   return created(row, `/api/v1/admin/official-updates/${row.id}`);
 });
 
@@ -76,6 +78,7 @@ const editUpdate = withApi<{ id: string }>(
     const id = checkId(params.id);
     const { reason, ...patch } = await readJson(req, editUpdateBody);
     const row = await replaceUpdate(await getDb(), id, requireCaller(caller).userId, patch, { reason, requestId });
+    clearRoadStatusCache();
     return ok(row);
   },
 );
@@ -86,6 +89,7 @@ const deleteUpdate = withApi<{ id: string }>(
     const id = checkId(params.id);
     const { reason } = await readJson(req, deleteUpdateBody);
     const row = await softDeleteUpdate(await getDb(), id, reason, { requestId });
+    clearRoadStatusCache();
     return ok(row);
   },
 );

@@ -482,6 +482,17 @@
       "daysMore": "توڑنے کے بعد {count, plural, one {# دن} other {# دن}} زیادہ ہوتے تو: {decision}",
       "light": "ہلکا ٹرک ہوتا تو: {decision}",
       "heavy": "بھاری ٹرک ہوتا تو: {decision}"
+    },
+    "varieties": {
+      "delicious": "ڈیلیشس",
+      "kullu_delicious": "کلو ڈیلیشس",
+      "maharaji": "مہاراجی",
+      "ambri": "امبری"
+    },
+    "destinations": {
+      "azadpur": "آزاد پور (دہلی)",
+      "narwal": "نروال (جموں)",
+      "parimpora": "پارمپورہ (سرینگر)"
     }
   },
   "admin": {
@@ -1240,6 +1251,25 @@
     "sourceWeather": "موسم: Open-Meteo (پرانی پیش گوئیاں اور ERA5)",
     "generated": "ماڈل {model}، {date} کو چلایا گیا۔",
     "notRun": "بیک ٹیسٹ ابھی نہیں چلایا گیا۔"
+  },
+  "status": {
+    "title": "خطرے کے حساب کی صورتحال",
+    "intro": "ہر گھنٹے کا سب سے نیا حساب، ابھی (0 گھنٹے) کے لیے۔ یہ ٹیم کے لیے جانچ کا صفحہ ہے۔",
+    "loading": "سب سے نیا حساب لوڈ ہو رہا ہے…",
+    "dbError": "خطرے کے اسکور نہیں پڑھ سکے: ڈیٹا بیس جڑا نہیں ہے یا اس تک پہنچ نہیں ہو رہی۔",
+    "noRun": "خطرے کا حساب ابھی تک نہیں چلا۔",
+    "noTime": "سب سے نئے حساب میں وقت نہیں ہے۔",
+    "lastRun": "پچھلا حساب: {time} (بھارتی وقت) · {minutes, plural, one {# منٹ پہلے} other {# منٹ پہلے}} · ماڈل {model}",
+    "stale": "{minutes} منٹ سے پرانا: GitHub Actions پر خطرے کا حساب جانچیں۔",
+    "colZone": "زون",
+    "colScore": "اسکور",
+    "colRange": "دائرہ",
+    "colLevel": "سطح",
+    "colHazard": "بڑا خطرہ",
+    "colConfidence": "اعتماد",
+    "colReason": "وجہ",
+    "none": "کوئی نہیں",
+    "tableLabel": "چھ زونوں کے سب سے نئے اسکور"
   },
   "zoneNames": {
     "z1": "جموں ← ادھم پور (جکھانی)",

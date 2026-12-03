@@ -105,7 +105,8 @@ describe("alert text", () => {
     const a = updateAlert("en", u);
     expect(a.title).toBe("Closure: NH-44 closed at Digdol");
     expect(a.body).toBe("Whole road. From J&K Traffic Police. Check the source before you act.");
-    expect(a.url).toBe("/status");
+    // The home screen's official updates list, not the team's status page.
+    expect(a.url).toBe("/#updates-heading");
   });
 });
 

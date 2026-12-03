@@ -8,6 +8,7 @@ import { list, ok } from "@/src/server/http/responses";
 import { withApi } from "@/src/server/http/with-api";
 import { listRoadStatus, setRoadStatus } from "@/src/server/road-status/road-status.repository";
 import { roadStatusBody } from "@/src/server/road-status/road-status.schemas";
+import { clearRoadStatusCache } from "@/src/server/road-status/road-status.service";
 
 // GET /api/v1/road-status: Mughal Road (open to light trucks?) and the
 // Budgam–Delhi parcel train (running?), as an admin last set them, with the
@@ -26,6 +27,7 @@ const getStatus = withApi({ access: "public" }, async () => {
 const setStatus = withApi({ access: ["admin"] }, async ({ req, caller, requestId }) => {
   const input = await readJson(req, roadStatusBody);
   const row = await setRoadStatus(await getDb(), requireCaller(caller).userId, input, requestId);
+  clearRoadStatusCache(); // the next advice reads the new status
   return ok(row);
 });
 

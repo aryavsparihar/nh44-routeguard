@@ -20,6 +20,8 @@ const updatesRepo = vi.hoisted(() => ({ listActiveUpdates: vi.fn() }));
 vi.mock("@/src/server/official-updates/official-updates.repository", () => updatesRepo);
 
 const { POST: advice, GET: adviceGet } = (await import("@/src/server/routes")).routeAt("/api/v1/advice");
+// The advice keeps the road status for 15 s; each test sets its own.
+const { clearRoadStatusCache } = await import("@/src/server/road-status/road-status.service");
 const { GET: roadStatus } = (await import("@/src/server/routes")).routeAt("/api/v1/road-status");
 
 const RUN_AT = new Date("2026-11-25T06:37:14Z");
@@ -57,6 +59,7 @@ const lot: Lot = { variety: "delicious", days_since_picking: 12, tonnes: 10, des
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearRoadStatusCache();
   db.getDb.mockResolvedValue({});
   roadRepo.listRoadStatus.mockResolvedValue([
     { item: "mughal_road", state: "open", source_url: "https://example.org/tcu", updated_at: RUN_AT },

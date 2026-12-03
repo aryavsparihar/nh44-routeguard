@@ -97,8 +97,10 @@ function corridorData(segments: CorridorSegment[], levels: Record<number, Level>
   };
 }
 
-// The map is a picture of the zone list below it, so it is hidden from
-// screen readers except for one label (role="img"). When the full map can't
+// The map is a picture of the zone list below it; the zone list is what a
+// screen reader should use. The box is a labelled region, not role="img":
+// MapLibre puts a focusable canvas and the map-credits button inside it, and
+// an image may not contain controls (axe "nested-interactive"). When the full map can't
 // run (no WebGL, or the base map's host blocked by Brave Shields or an ad
 // blocker) it falls back to the simple SVG map (SimpleMap.tsx).
 export function RiskMap({
@@ -365,7 +367,7 @@ export function RiskMap({
   return (
     <div
       ref={container}
-      role="img"
+      role="region"
       aria-label={label}
       className="h-80 w-full overflow-hidden rounded-lg border border-border bg-map"
     />
