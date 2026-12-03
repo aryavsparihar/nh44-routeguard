@@ -88,4 +88,17 @@ describe("readQuery", () => {
     expect(error).toBeInstanceOf(BadRequestError);
     expect(error?.errors?.[0].path).toBe("zone");
   });
+
+  it("400 when a name is given twice, instead of keeping the last value", () => {
+    const req = new Request("http://localhost/api/v1/risk?zone=3&zone=4");
+    const error = (() => {
+      try {
+        readQuery(req, query);
+      } catch (e) {
+        return e as BadRequestError;
+      }
+    })();
+    expect(error).toBeInstanceOf(BadRequestError);
+    expect(error?.errors).toEqual([{ path: "zone", message: "Give this only once." }]);
+  });
 });
