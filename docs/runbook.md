@@ -146,7 +146,11 @@ Once, after the first deploy:
 2. Give it to the app as a Container Apps secret, then point the env var at it:
 
    ```bash
-   az containerapp secret set --name $APP --resource-group $RG --secrets jobs-secret=<paste>
+   read -rs JOBS_SECRET_VALUE
+   ```
+
+   ```bash
+   az containerapp secret set --name $APP --resource-group $RG --secrets jobs-secret="$JOBS_SECRET_VALUE"; unset JOBS_SECRET_VALUE
    ```
 
    ```bash
@@ -189,7 +193,11 @@ Alerts go out from the queue worker (section above), so the worker must be set u
 3. For Azure, the private key as a secret, the other two as plain settings:
 
    ```bash
-   az containerapp secret set --name $APP --resource-group $RG --secrets vapid-private-key=<paste>
+   read -rs VAPID_PRIVATE
+   ```
+
+   ```bash
+   az containerapp secret set --name $APP --resource-group $RG --secrets vapid-private-key="$VAPID_PRIVATE"; unset VAPID_PRIVATE
    ```
 
    ```bash
@@ -273,6 +281,10 @@ az provider register --namespace Microsoft.App --wait
 az provider register --namespace Microsoft.OperationalInsights --wait
 ```
 
+```bash
+az provider register --namespace Microsoft.ManagedIdentity --wait
+```
+
 ### 2. Names used below
 
 Paste this once into the terminal you use for the rest of the steps:
@@ -313,7 +325,7 @@ az containerapp create --name $APP --resource-group $RG --environment $ENV --ima
 
 (The sample image listens on port 80. The first deploy switches the app to our image and port 3000.)
 
-Pulling our private image from GitHub Container Registry needs a **classic** GitHub token with only `read:packages`: GitHub → Settings → Developer settings → Personal access tokens → **Tokens (classic)** → Generate new token (classic), tick only `read:packages`, expiry just after the round. Then:
+The repo is public, but a new package in GitHub Container Registry starts private, so pulling our image needs a **classic** GitHub token with only `read:packages`: GitHub → Settings → Developer settings → Personal access tokens → **Tokens (classic)** → Generate new token (classic), tick only `read:packages`, expiry just after the round. Then:
 
 ```bash
 read -rs GHCR_TOKEN
@@ -345,6 +357,8 @@ read -rs DATABASE_URL_VALUE
 az containerapp secret set --name $APP --resource-group $RG --secrets database-url="$DATABASE_URL_VALUE"; unset DATABASE_URL_VALUE
 ```
 
+Container Apps has no fixed outgoing IP address, so Supabase must accept database connections from anywhere: Supabase → **Database** → **Settings** → **Network restrictions** should say all IPs are allowed. The `routeguard_app` password and RLS protect the data.
+
 Environment variables. The `NEXT_PUBLIC_` values are public (they are in the browser bundle anyway); copy them from your `.env.local` in your editor:
 
 ```bash
@@ -365,7 +379,11 @@ These are set the same way as above, as secrets or plain settings. Without them 
    And the card fingerprint key, as a secret (make it with `openssl rand -base64 32 | pbcopy`; never into chat or git):
 
    ```bash
-   az containerapp secret set --name $APP --resource-group $RG --secrets aadhaar-fingerprint-key=<paste>
+   read -rs AADHAAR_KEY
+   ```
+
+   ```bash
+   az containerapp secret set --name $APP --resource-group $RG --secrets aadhaar-fingerprint-key="$AADHAAR_KEY"; unset AADHAAR_KEY
    ```
 
    ```bash
@@ -391,8 +409,10 @@ az identity create --resource-group $RG --name $ID --location $LOC
 ```
 
 ```bash
-az identity federated-credential create --resource-group $RG --identity-name $ID --name github-main --issuer https://token.actions.githubusercontent.com --subject repo:aryavsparihar/nh44-routeguard:ref:refs/heads/main --audiences api://AzureADTokenExchange
+az identity federated-credential create --resource-group $RG --identity-name $ID --name github-main --issuer https://token.actions.githubusercontent.com --subject "$(gh api repos/aryavsparihar/nh44-routeguard/actions/oidc/customization/sub --jq .sub_claim_prefix):ref:refs/heads/main" --audiences api://AzureADTokenExchange
 ```
+
+The subject is what GitHub puts in its sign-in token, and it must match exactly. This repo uses GitHub's immutable subject, which carries the owner and repo IDs (`repo:aryavsparihar@<id>/nh44-routeguard@<id>:ref:refs/heads/main`), not the plain `repo:aryavsparihar/nh44-routeguard:...`. The `gh api` call reads the right prefix, so the command above stays correct. Check it with `az identity federated-credential list -g $RG --identity-name $ID --query "[].subject" -o tsv`. If the deploy's Azure sign-in fails with `AADSTS700213` or "No matching federated identity record", the subject doesn't match.
 
 ```bash
 az role assignment create --assignee-object-id $(az identity show -g $RG -n $ID --query principalId -o tsv) --assignee-principal-type ServicePrincipal --role Contributor --scope $(az group show -n $RG --query id -o tsv)
