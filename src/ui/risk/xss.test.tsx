@@ -3,10 +3,13 @@
 // the page's first paint is.
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import messages from "@/messages/en.json";
 import type { PublicReport } from "@/src/shared/api-types";
 import { RoadReports } from "./FeedLists";
+
+// Signed in, so the report actions render too (no Clerk in unit tests).
+vi.mock("@/src/ui/auth/useSignedIn", () => ({ useSignedIn: () => true }));
 
 const report: PublicReport = {
   id: "8c2d4e6f-1a3b-4c5d-8e7f-9a0b1c2d3e4f",

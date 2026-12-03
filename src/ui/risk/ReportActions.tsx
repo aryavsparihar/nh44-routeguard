@@ -6,6 +6,7 @@ import type { PublicReport } from "@/src/shared/api-types";
 import { sendJson } from "@/src/ui/api";
 import { quietButtonClass, inputClass } from "@/src/ui/admin/common";
 import { SignInLink } from "@/src/ui/SignInLink";
+import { useSignedIn } from "@/src/ui/auth/useSignedIn";
 
 const FLAG_REASONS = ["not_there", "wrong_place", "duplicate", "offensive", "other"] as const;
 type FlagReason = (typeof FLAG_REASONS)[number];
@@ -26,7 +27,11 @@ function here(): Promise<{ lat: number; lng: number } | null> {
   );
 }
 
-// "I see it too", "Flag" and the photo link under one road report. Anyone
+// After signing in, come back to the map.
+const SIGN_IN_HREF = `/sign-in?redirect_url=${encodeURIComponent("/")}`;
+
+// "I see it too", "Flag" and the photo link under one road report. Signed
+// out, a sign-in link takes the place of the two buttons. Signed in, anyone
 // can press them; the API answers 401/403 and we say why.
 export function ReportActions({
   report,
@@ -40,6 +45,7 @@ export function ReportActions({
   const [flagging, setFlagging] = useState(false);
   const [reason, setReason] = useState<FlagReason>("not_there");
   const [message, setMessage] = useState<Message | null>(null);
+  const signedIn = useSignedIn();
 
   function failed(status: number): Message {
     if (status === 401) return { kind: "error", text: t("signIn"), signIn: true };
@@ -84,6 +90,31 @@ export function ReportActions({
   }
 
   const selectId = `flag-${report.id}`;
+  const photo = report.has_photo && (
+    <a
+      href={`/api/v1/reports/${report.id}/photo`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`${quietButtonClass} inline-flex items-center underline`}
+    >
+      {t("photo")}
+    </a>
+  );
+
+  if (signedIn === false) {
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {photo}
+        <p className="text-secondary">
+          {t("signIn")}{" "}
+          <SignInLink href={SIGN_IN_HREF} className="underline">
+            {t("signInLink")}
+          </SignInLink>
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="mt-2 flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
@@ -100,23 +131,18 @@ export function ReportActions({
         >
           {t("flag")}
         </button>
-        {report.has_photo && (
-          <a
-            href={`/api/v1/reports/${report.id}/photo`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${quietButtonClass} inline-flex items-center underline`}
-          >
-            {t("photo")}
-          </a>
-        )}
+        {photo}
       </div>
       {flagging && (
         <div id={`${selectId}-box`} className="flex flex-wrap items-end gap-2">
+          <p id={`${selectId}-hint`} className="w-full text-secondary">
+            {t("flagHint")}
+          </p>
           <label htmlFor={selectId} className="flex min-w-0 flex-1 flex-col gap-1 font-bold">
             {t("why")}
             <select
               id={selectId}
+              aria-describedby={`${selectId}-hint`}
               className={inputClass}
               value={reason}
               onChange={(e) => setReason(e.target.value as FlagReason)}
@@ -137,7 +163,7 @@ export function ReportActions({
         <p role={message.kind === "error" ? "alert" : "status"} className={message.kind === "error" ? "text-high-text" : "text-send-text"}>
           {message.text}{" "}
           {message.signIn && (
-            <SignInLink href="/report/new" className="underline">
+            <SignInLink href={SIGN_IN_HREF} className="underline">
               {t("signInLink")}
             </SignInLink>
           )}

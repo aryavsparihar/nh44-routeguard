@@ -12,6 +12,10 @@ import { centre, metresPerPixel, pickHex } from "./hex-pick";
 // The base map: OpenFreeMap (free, no key, OpenStreetMap data). Allowed in
 // the CSP (src/server/security-headers.ts).
 const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
+// A phone on a slow or filtered network can wait for the base map's style
+// for ever, without an error, and the map stays an empty grey box. After
+// this long without "load" we show the simple map instead.
+const MAP_LOAD_TIMEOUT_MS = 15_000;
 
 // MapLibre's worker file, copied into public/vendor/ before dev and build
 // (scripts/ui/copy-maplibre-worker.mjs). Keep the version in step with
@@ -128,6 +132,7 @@ export function RiskMap({
   useEffect(() => {
     let cancelled = false;
     let instance: MapLibreMap | null = null;
+    let loadTimer: ReturnType<typeof setTimeout> | undefined;
     // Give up on the full map: drop it and show the simple one.
     const fallBack = () => {
       if (cancelled) return;
@@ -182,8 +187,15 @@ export function RiskMap({
         created.on("error", () => {
           if (!ready) fallBack();
         });
+        loadTimer = setTimeout(() => {
+          if (!ready) fallBack();
+        }, MAP_LOAD_TIMEOUT_MS);
+        // The phone took the graphics context back (low memory): the canvas
+        // stays blank, so the simple map is better than nothing.
+        created.on("webglcontextlost", fallBack);
         created.on("load", () => {
           ready = true;
+          clearTimeout(loadTimer);
           const m = created;
           const { segments: segs, levels: lv, places: names, baseLabels: base, hexes: cells } = latest.current;
           if (!base) {
@@ -270,6 +282,7 @@ export function RiskMap({
 
     return () => {
       cancelled = true;
+      clearTimeout(loadTimer);
       markers.current.forEach((m) => m.remove());
       markers.current = [];
       instance?.remove();

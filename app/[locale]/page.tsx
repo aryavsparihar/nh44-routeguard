@@ -8,6 +8,7 @@ import { corridorBounds, corridorSegments } from "@/src/shared/corridor";
 import { formatTime, isolate } from "@/src/shared/format";
 import { dataAgeMinutes } from "@/src/shared/freshness";
 import { RiskScreen } from "@/src/ui/risk/RiskScreen";
+import { HideWhenSignedIn } from "@/src/ui/auth/HideWhenSignedIn";
 import { SignInLink } from "@/src/ui/SignInLink";
 
 async function LastRun() {
@@ -45,10 +46,11 @@ export default async function Home() {
 }
 
 // How to join: sign in with an email code, pick a role, TCU approves it.
-// Everything above works without an account.
+// Everything above works without an account. Hidden once signed in.
 async function JoinCard() {
   const t = await getTranslations("home.join");
   return (
+    <HideWhenSignedIn>
     <aside aria-labelledby="join" className="flex flex-col gap-2 rounded-lg border border-border bg-elevated p-4">
       <h2 id="join" className="text-lg font-bold">
         {t("heading")}
@@ -61,5 +63,6 @@ async function JoinCard() {
         {t("button")}
       </SignInLink>
     </aside>
+    </HideWhenSignedIn>
   );
 }

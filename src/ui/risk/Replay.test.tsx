@@ -48,7 +48,8 @@ describe("ReplayBanner", () => {
   it("is in Urdu with the date and place kept whole", () => {
     const html = render(<ReplayBanner replay={NAVYUG} onBack={() => {}} />, "ur");
     expect(html).toContain("پچھلا طوفان، آج کا نہیں");
-    expect(html).toContain("⁨Navyug Tunnel, Banihal⁩");
+    // The place is in Urdu too (TalkBack reads it with the Urdu voice).
+    expect(html).toContain("⁨نوَیُگ سرنگ، بانہال⁩");
   });
 });
 

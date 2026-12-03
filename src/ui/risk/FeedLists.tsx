@@ -99,7 +99,12 @@ function ReportItem({ report }: { report: PublicReport }) {
         })}
       </p>
       <p className="text-secondary">
-        {t(`status.${r.status}`)} · {t(`source.${r.source}`)} · {t("confirmations", { count: r.confirmations })}
+        {/* A report from TCU, police or a verified driver is confirmed when
+            posted, so "Confirmed · No confirmations" said two opposite
+            things. Say who confirmed it instead. */}
+        {r.status === "confirmed" && r.confirmations === 0
+          ? t(`postedConfirmed.${r.source}`)
+          : `${t(`status.${r.status}`)} · ${t(`source.${r.source}`)} · ${t("confirmations", { count: r.confirmations })}`}
         {r.is_demo && ` · ${t("demo")}`}
       </p>
       {r.note && (
