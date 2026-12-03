@@ -97,9 +97,17 @@ def all_cases():
                 yield reason_code_and_params(zone, hazard, pick(facts), CFG)
 
 
+def tunnel_case():
+    triggers = {h: Trigger(0.0, {}) for h in HAZARDS}
+    picks = pick_hazards(2, {"p": triggers}, {"p": "P"}, CFG)
+    row = build_row(zone_id=2, horizon_h=0, picks=picks, cfg=CFG, history=set(), reports=[], now=T, run_at=T,
+                    tunnel=("chenani_nashri", "Chenani–Nashri tunnel"))
+    return row["reason_code"], row["reason_params"]
+
+
 def test_every_code_and_param_set_is_in_the_shared_list():
     seen = set()
-    for code, params in all_cases():
+    for code, params in [*all_cases(), tunnel_case()]:
         assert code in CODES, code
         assert sorted(params) == sorted(CODES[code]), code
         assert len(code) <= 60  # risk_scores.reason_code check

@@ -221,12 +221,23 @@ def build_row(
     now: datetime,
     run_at: datetime,
     h3_index: str | None = None,
+    tunnel: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
-    scores = {h: r3(p.score) for h, p in picks.items()}
-    overall, top = overall_and_top(scores)
-    low, high = score_range(overall, horizon_h, cfg)
-    top_pick = picks[top] if top else None
-    code, params = reason_code_and_params(zone_id, top, top_pick, cfg)
+    """One risk_scores row. tunnel = (id, name) for a hexagon wholly inside a road
+    tunnel: no weather hazard reaches the road there, so every hazard is 0 and the
+    range is 0 to 0 (picks is ignored). The portal cells next to it are scored as usual."""
+    if tunnel:
+        scores = {h: 0.0 for h in HAZARDS}
+        overall, top, low, high, top_pick = 0.0, None, 0.0, 0.0, None
+        code, params = "in_tunnel", {"tunnel": tunnel[0], "zone": zone_id}
+        text = f"Inside the {tunnel[1]}: rain, snow and rockfall don't reach the road here"
+    else:
+        scores = {h: r3(p.score) for h, p in picks.items()}
+        overall, top = overall_and_top(scores)
+        low, high = score_range(overall, horizon_h, cfg)
+        top_pick = picks[top] if top else None
+        code, params = reason_code_and_params(zone_id, top, top_pick, cfg)
+        text = reason(zone_id, top, top_pick, cfg)
     return {
         "run_at": run_at.isoformat(),
         "h3_index": h3_index,
@@ -239,7 +250,7 @@ def build_row(
         "risk_high": r3(high),
         "level": level(overall, cfg),
         "confidence": confidence(zone_id, top, horizon_h, cfg, history, reports, now),
-        "reason": reason(zone_id, top, top_pick, cfg),  # English, for older clients
+        "reason": text[: cfg["reason_max_chars"]],  # English, for older clients
         "reason_code": code,
         "reason_params": params,
         "model_version": cfg["model_version"],
