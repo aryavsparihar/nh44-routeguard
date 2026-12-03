@@ -48,6 +48,7 @@ autocannon reports p97.5 rather than p95. These numbers are for one process on a
 | What | Time | Where |
 | --- | --- | --- |
 | Newest risk run, in memory (and in Redis when `REDIS_URL` is set) | 60 s | `RISK_CACHE_MS`, `src/server/risk/risk.service.ts` |
+| Road status and closures in force, for the advice, in memory. Cleared at once by any road-status or official-update change on the same replica; other replicas see it within 15 s | 15 s | `ROAD_STATUS_CACHE_MS`, `src/server/road-status/road-status.service.ts` |
 | Redis: give up connecting / per command / wait before trying again | 1 s / 300 ms / 30 s | `src/server/cache/redis.ts` |
 | Risk `ETag` | the run's `run_at`; an unchanged run answers `304` with no body | `src/server/risk/risk.controller.ts` |
 
