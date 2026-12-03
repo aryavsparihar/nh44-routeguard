@@ -229,7 +229,13 @@
         "h48": "+48 h"
       },
       "play": "Play the storm",
-      "pause": "Pause"
+      "pause": "Pause",
+      "places": {
+        "inc-2026-01-23-z5-snow_ice": "Navyug Tunnel, Banihal",
+        "inc-2026-04-06-z4-landslide": "Digdol",
+        "inc-2025-04-20-z4-flash_flood": "Seri to Maroog, Ramban",
+        "inc-2025-08-26-z2-landslide": "Jakheni to Chenani, Udhampur"
+      }
     },
     "howItWorks": "How this works: how the rules did on past closures",
     "ribbon": {
@@ -329,7 +335,7 @@
       "confirm": "I see it too",
       "flag": "Flag",
       "photo": "See photo",
-      "why": "What is wrong with it?",
+      "why": "Why are you flagging this report?",
       "sendFlag": "Send flag",
       "reason": {
         "not_there": "It isn't there any more",
@@ -350,7 +356,13 @@
       "confirmedBefore": "You confirmed this report before.",
       "confirmedNoPlace": "Saved. Without your location it doesn't count towards confirming it.",
       "flagged": "Thank you. TCU will look at it; three flags hide an unconfirmed report.",
-      "flaggedBefore": "You flagged this report before."
+      "flaggedBefore": "You flagged this report before.",
+      "flagHint": "Flag a report that is wrong or should not be here. TCU looks at every flag; three flags hide an unconfirmed report."
+    },
+    "postedConfirmed": {
+      "driver": "Confirmed: posted by a verified driver",
+      "police": "Confirmed: posted by police",
+      "admin": "Confirmed: posted by TCU"
     }
   },
   "updates": {
@@ -1139,7 +1151,8 @@
       "noCamera": "The camera isn't available. Allow camera access, or use a picture of the QR.",
       "tooMany": "Too many tries. Wait an hour and try again.",
       "off": "The Aadhaar check isn't available right now.",
-      "error": "Something went wrong. Try again."
+      "error": "Something went wrong. Try again.",
+      "notForRole": "The Aadhaar QR check is for drivers and transport agents, whose road reports and confirmations count on the map. Growers and traders don't need it."
     },
     "approval": {
       "pendingHeading": "Waiting for TCU",
@@ -1227,5 +1240,13 @@
     "sourceWeather": "Weather: Open-Meteo (archived forecasts and ERA5)",
     "generated": "Model {model}, run on {date}.",
     "notRun": "The backtest hasn't been run yet."
+  },
+  "zoneNames": {
+    "z1": "Jammu → Udhampur (Jakhani)",
+    "z2": "Udhampur → Chenani–Nashri",
+    "z3": "Nashri → Ramban",
+    "z4": "Ramban → Ramsoo",
+    "z5": "Ramsoo → Banihal → Qazigund",
+    "z6": "Qazigund → Srinagar"
   }
 }
