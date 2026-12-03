@@ -12,7 +12,7 @@
 // Landslides only; the other hazards have more than one input.
 // Runs in the browser too: no server-only imports here.
 import riskConfig from "@/lib/risk/config.json";
-import { levelFor, type Level } from "./risk";
+import { IN_TUNNEL, levelFor, type Level } from "./risk";
 
 const C = riskConfig.triggers.landslide;
 const FULL_SLOPE = riskConfig.slope.full_effect_deg;
@@ -57,13 +57,15 @@ function need(want: Level, cap: number): Need {
   return { mm };
 }
 
-// null when the cell has no zone (no exposure to work from).
+// null when the cell has no zone (no exposure to work from) or lies inside a
+// tunnel (no rain reaches the road there, so no amount of it tips the score).
 export function tippingPoint(cell: {
   zone: number | null;
   slope: number | null;
   reasonCode: string | null;
   reasonParams: Record<string, unknown> | null;
 }): Tipping | null {
+  if (cell.reasonCode === IN_TUNNEL) return null;
   const e = cell.zone === null ? null : exposure(cell.zone);
   if (e === null) return null;
   const cap = Math.min(1, e * slopeFactor(cell.slope));

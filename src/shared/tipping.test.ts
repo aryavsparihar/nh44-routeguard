@@ -45,6 +45,11 @@ describe("tippingPoint", () => {
     expect(cell(null, 30)).toBeNull();
     expect(cell(99, 30)).toBeNull();
   });
+
+  it("has nothing to say for a cell inside a tunnel: no rain reaches the road", () => {
+    const params = { tunnel: "banihal_qazigund", zone: 5 };
+    expect(tippingPoint({ zone: 5, slope: 30, reasonCode: "in_tunnel", reasonParams: params })).toBeNull();
+  });
 });
 
 describe("slopeFactor", () => {

@@ -74,6 +74,8 @@ If `data/corridor_hexes.csv` (`h3_index`, `zone_id`) and `data/hex_slope.csv` (`
 - exposure from the hex's zone;
 - landslide and rockfall × **slope factor** = `min(slope_deg / 35, 1)` (ours).
 
+**Tunnel cells.** If `data/hex_tunnels.csv` (`h3_index`, `tunnel_id`, made by `jobs/tools/mark_tunnels.py` from `data/tunnels.json`) lists a cell, the cell lies wholly inside the Chenani–Nashri or Banihal–Qazigund tunnel. It scores 0 for every hazard, level `low`, reason code `in_tunnel` ("Inside the … tunnel: rain, snow and rockfall don't reach the road here"). There are 20 such cells (10 per tunnel). The cells holding a portal are scored like any other cell. Zone rows are not affected.
+
 Load them into the `hexes` table first with `jobs/load_hexes.py`. The job only scores hexes that exist in that table. If the files are missing, it skips hexagons quietly.
 
 ## Limits
@@ -82,6 +84,7 @@ Load them into the `hexes` table first with `jobs/load_hexes.py`. The job only s
 - **Only ~10 documented incidents** so far. That's far too few to train or validate an ML model, so we start with transparent rules that a person can check, and move to ML only once there's enough history.
 - Past days in Open-Meteo are model data, not rain-gauge readings.
 - Exposure is per zone, so a whole zone gets its worst point's weather.
+- A hexagon takes the weather of the nearest point, which for 45 of 291 cells is in the next zone.
 - Reports and incidents are empty right now, so confidence comes from exposure until they fill up.
 
 ## What we'll tune in the backtest

@@ -12,12 +12,14 @@ node_modules
 .pytest_cache
 *.tsbuildinfo
 coverage
-# The app reads two files from these folders (weather point names, the road line).
+# The app reads three files from these folders (weather point names, the road
+# line, the tunnel names).
 jobs/*
 !jobs/points.json
 supabase
 data/*
 !data/nh44_line.json
+!data/tunnels.json
 docs
 team-guides
 ui ux round

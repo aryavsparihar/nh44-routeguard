@@ -7,6 +7,7 @@
 // sentence instead and say so (english: true), rather than a broken one.
 // Runs in the browser too: no server-only imports here.
 import reasonCodes from "@/lib/risk/reason_codes.json";
+import tunnels from "@/data/tunnels.json";
 import points from "@/jobs/points.json";
 import { isolate } from "./format";
 import { EXPOSURE_BANDS, type RiskRow } from "./risk";
@@ -19,6 +20,7 @@ export type ReasonText = { text: string; english: boolean };
 
 const CODES = reasonCodes.codes as Record<string, string[]>;
 const PLACE_IDS = new Set(points.points.map((p) => p.id));
+const TUNNEL_IDS = new Set(tunnels.tunnels.map((x) => x.id));
 const NUMBER_PARAMS = new Set(["mm", "hours", "burst_mm", "burst_hours", "snow_cm", "depth_m"]);
 
 function validParam(name: string, value: unknown): boolean {
@@ -28,6 +30,8 @@ function validParam(name: string, value: unknown): boolean {
       return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 6;
     case "place":
       return typeof value === "string" && PLACE_IDS.has(value);
+    case "tunnel":
+      return typeof value === "string" && TUNNEL_IDS.has(value);
     case "exposure":
       return EXPOSURE_BANDS.includes(value as (typeof EXPOSURE_BANDS)[number]);
     case "black_ice":
@@ -63,6 +67,7 @@ export function formatReason(
   }
 
   if (code === "none") return { text: t("none", { zone: v.zone }), english: false };
+  if (code === "in_tunnel") return { text: t("in_tunnel", { tunnel: t(`tunnels.${v.tunnel}`) }), english: false };
 
   let head: string;
   if (code === "snow_ice") {

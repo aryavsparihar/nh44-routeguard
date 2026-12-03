@@ -57,6 +57,20 @@ describe("formatReason", () => {
     expect(strip(out.text)).toBe("Zone 6: no rain, snow or frost trigger in the window");
   });
 
+  it("names the tunnel for a cell inside one, in each language", () => {
+    const row = { ...base, top_hazard: null, reason_code: "in_tunnel", reason_params: { tunnel: "chenani_nashri", zone: 2 } };
+    expect(formatReason(row, tEn)).toEqual({
+      text: "Inside the Chenani–Nashri tunnel: rain, snow and rockfall don't reach the road here",
+      english: false,
+    });
+    const urdu = formatReason(row, tFor(ur as unknown as typeof en, "ur"));
+    expect(urdu.english).toBe(false);
+    expect(urdu.text).toContain("سرنگ");
+    // A tunnel we don't list falls back to the job's English.
+    const unknown = { ...row, reason_params: { tunnel: "<b>", zone: 2 } };
+    expect(formatReason(unknown, tEn).english).toBe(true);
+  });
+
   it("falls back to the job's English for an unknown code or a bad param", () => {
     expect(formatReason({ ...base, reason_code: "made_up", reason_params: {} }, tEn)).toEqual({
       text: "ENGLISH FROM THE JOB",

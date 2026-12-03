@@ -1,0 +1,20 @@
+{
+  "_note": "Road tunnels on our NH-44 line (data/nh44_line.json) that are long enough to hold whole H3 cells. Portals are the two end nodes of the OpenStreetMap way (tunnel=yes), read from the OSM API on the date below. jobs/tools/mark_tunnels.py turns them into data/hex_tunnels.csv: a cell counts as inside a tunnel only if every part of our line in that cell lies between the two portals, so portal cells (where snow, rockfall and slips reach the road) stay scored as usual.",
+  "fetched_on": "2026-12-03",
+  "tunnels": [
+    {
+      "id": "chenani_nashri",
+      "name": "Dr. Syama Prasad Mookerjee Tunnel (Chenani–Nashri)",
+      "osm_way": 128930104,
+      "source_url": "https://www.openstreetmap.org/way/128930104",
+      "portals": [[33.0481265, 75.2798402], [33.1284936, 75.2927315]]
+    },
+    {
+      "id": "banihal_qazigund",
+      "name": "Banihal–Qazigund (Navyug) Tunnel",
+      "osm_way": 316685070,
+      "source_url": "https://www.openstreetmap.org/way/316685070",
+      "portals": [[33.4891644, 75.1727398], [33.5649984, 75.1866964]]
+    }
+  ]
+}

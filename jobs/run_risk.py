@@ -65,6 +65,11 @@ def score_all(
             picks = pick_hazards(zone_id, zone_points, names, cfg)
             zone_rows.append(build_row(zone_id=zone_id, picks=picks, **common))
         for h in hexes or []:
+            if h.tunnel:
+                # Inside a tunnel the weather doesn't reach the road (jobs/risk/tunnels.py).
+                hex_rows.append(build_row(zone_id=h.zone_id, picks={}, h3_index=h.h3_index,
+                                          tunnel=(h.tunnel, h.tunnel_name or h.tunnel), **common))
+                continue
             p = nearest_point(h, points)
             picks = pick_hazards(h.zone_id, {p["id"]: triggers[p["id"]]}, names, cfg,
                                  slope_factor=slope_factor(h.slope_deg, cfg))
