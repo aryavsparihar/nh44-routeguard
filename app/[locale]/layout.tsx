@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ClerkProvider } from "@clerk/nextjs";
 import { Suspense } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -51,6 +52,12 @@ export default async function LocaleLayout({ children }: LayoutProps<"/[locale]"
           only stops the warning for <body>'s own attributes; text and
           children are still checked. */}
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
+        {/* Clerk's browser library on every page. It keeps the one-minute
+            session token fresh (and renews it when the tab comes back into
+            view), so "I see it too", the TCU desk and other in-page actions
+            don't answer "sign in" after a while. Not dynamic: the layout
+            stays cached and nothing here reads the session on the server. */}
+        <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-in" afterSignOutUrl="/">
         <NextIntlClientProvider>
           <AppHeader />
           <Suspense fallback={null}>
@@ -63,6 +70,7 @@ export default async function LocaleLayout({ children }: LayoutProps<"/[locale]"
           <Footer />
           <BottomNav />
         </NextIntlClientProvider>
+        </ClerkProvider>
       </body>
     </html>
   );

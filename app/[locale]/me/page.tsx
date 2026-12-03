@@ -1,4 +1,3 @@
-import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -25,14 +24,10 @@ export default async function MePage() {
 }
 
 // Reads the session at request time, so it sits inside <Suspense>
-// (cacheComponents). Clerk's browser library is needed here to refresh the
-// token after picking a role and to sign out. The VAPID public key for
+// (cacheComponents). Clerk's browser library (from the layout) refreshes the
+// token after picking a role and signs out. The VAPID public key for
 // alerts and the Aadhaar flag are read here at request time.
 async function MeGate() {
   await requirePageSignIn();
-  return (
-    <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-in" afterSignOutUrl="/">
-      <MeScreen pushKey={pushPublicKey()} aadhaar={aadhaarQrEnabled()} />
-    </ClerkProvider>
-  );
+  return <MeScreen pushKey={pushPublicKey()} aadhaar={aadhaarQrEnabled()} />;
 }
