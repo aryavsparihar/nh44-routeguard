@@ -18,6 +18,8 @@ export async function latestZoneRisk(db: Db, horizonHours: number) {
         top_hazard: latestRisk.top_hazard,
         confidence: latestRisk.confidence,
         reason: latestRisk.reason,
+        reason_code: latestRisk.reason_code,
+        reason_params: latestRisk.reason_params,
         model_version: latestRisk.model_version,
       })
       .from(latestRisk)

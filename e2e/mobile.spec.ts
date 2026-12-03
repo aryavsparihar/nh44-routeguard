@@ -38,6 +38,20 @@ test("switching to Urdu turns the page right-to-left, and back", async ({ page }
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
 
+// Live-site sweep, 4 Dec 2026: /status stayed English in Hindi and Urdu, and
+// the advisor's apple and market names did too.
+test("the status page and the advisor's names follow the language", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "rg_lang", value: "ur", url: baseURL! }]);
+  await page.goto("/status");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("خطرے کے حساب کی صورتحال");
+
+  await page.context().addCookies([{ name: "rg_lang", value: "hi", url: baseURL! }]);
+  await page.goto("/advisor");
+  await expect(page.getByText("आज़ादपुर (दिल्ली)")).toBeVisible();
+  await expect(page.getByText("Azadpur (Delhi)")).toHaveCount(0);
+});
+
 test("an unknown page shows the not-found screen", async ({ page }) => {
   const res = await page.goto("/no-such-page");
   expect(res?.status()).toBe(404);

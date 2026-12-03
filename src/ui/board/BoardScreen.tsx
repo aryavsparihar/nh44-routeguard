@@ -146,7 +146,7 @@ function SlotOrder({ shipments, now }: { shipments: Shipment[]; now: number }) {
       <p className="text-sm text-secondary">{t("intro")}</p>
       <ol className="flex list-decimal flex-col gap-2 ps-6">
         {ranked.map(({ shipment: s, priority: p, days }) => {
-          const variety = ASSUMPTIONS.varieties[s.variety as Variety]?.name ?? s.variety;
+          const variety = s.variety in ASSUMPTIONS.varieties ? ta(`varieties.${s.variety as Variety}`) : s.variety;
           return (
             <li key={s.id} data-slot={s.id}>
               <span className="font-bold">
@@ -207,8 +207,8 @@ function ShipmentCard({
   const locale = useLocale() as Locale;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const variety = ASSUMPTIONS.varieties[s.variety as Variety]?.name ?? s.variety;
-  const destination = ASSUMPTIONS.destinations[s.destination as Destination]?.name ?? s.destination;
+  const variety = s.variety in ASSUMPTIONS.varieties ? ta(`varieties.${s.variety as Variety}`) : s.variety;
+  const destination = s.destination in ASSUMPTIONS.destinations ? ta(`destinations.${s.destination as Destination}`) : s.destination;
   const decision = s.advice?.decision;
   // Feature 6's "delay". Before the clock is read (now is 0 on the first
   // render) no ETA counts as passed, so only the saved advice's delay shows.
@@ -503,7 +503,7 @@ function NewShipment({
           >
             {VARIETIES.map((v) => (
               <option key={v} value={v}>
-                {ASSUMPTIONS.varieties[v].name}
+                {ta(`varieties.${v}`)}
               </option>
             ))}
           </select>
@@ -545,7 +545,7 @@ function NewShipment({
           >
             {DESTINATIONS.map((d) => (
               <option key={d} value={d}>
-                {ASSUMPTIONS.destinations[d].name}
+                {ta(`destinations.${d}`)}
               </option>
             ))}
           </select>

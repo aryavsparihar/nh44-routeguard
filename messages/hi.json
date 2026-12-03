@@ -482,6 +482,17 @@
       "daysMore": "तोड़ने के बाद {count, plural, one {# दिन} other {# दिन}} ज़्यादा होते तो: {decision}",
       "light": "हल्का ट्रक होता तो: {decision}",
       "heavy": "भारी ट्रक होता तो: {decision}"
+    },
+    "varieties": {
+      "delicious": "डिलीशियस",
+      "kullu_delicious": "कुल्लू डिलीशियस",
+      "maharaji": "महाराजी",
+      "ambri": "अंबरी"
+    },
+    "destinations": {
+      "azadpur": "आज़ादपुर (दिल्ली)",
+      "narwal": "नरवाल (जम्मू)",
+      "parimpora": "परिमपोरा (श्रीनगर)"
     }
   },
   "admin": {
@@ -1240,6 +1251,25 @@
     "sourceWeather": "मौसम: Open-Meteo (पुराने पूर्वानुमान और ERA5)",
     "generated": "मॉडल {model}, {date} को चलाया गया।",
     "notRun": "बैकटेस्ट अभी चलाया नहीं गया है।"
+  },
+  "status": {
+    "title": "जोखिम गणना की स्थिति",
+    "intro": "हर घंटे की सबसे नई गणना, अभी (0 घंटे) के लिए। यह टीम के लिए जाँच का पेज है।",
+    "loading": "सबसे नई गणना लोड हो रही है…",
+    "dbError": "जोखिम स्कोर नहीं पढ़ सके: डेटाबेस जुड़ा नहीं है या उस तक पहुँच नहीं हो रही।",
+    "noRun": "जोखिम गणना अभी तक नहीं चली है।",
+    "noTime": "सबसे नई गणना में समय नहीं है।",
+    "lastRun": "पिछली गणना: {time} (भारतीय समय) · {minutes, plural, one {# मिनट पहले} other {# मिनट पहले}} · मॉडल {model}",
+    "stale": "{minutes} मिनट से पुरानी: GitHub Actions पर जोखिम गणना जाँचें।",
+    "colZone": "ज़ोन",
+    "colScore": "स्कोर",
+    "colRange": "दायरा",
+    "colLevel": "स्तर",
+    "colHazard": "मुख्य ख़तरा",
+    "colConfidence": "भरोसा",
+    "colReason": "कारण",
+    "none": "कोई नहीं",
+    "tableLabel": "छह ज़ोन के सबसे नए स्कोर"
   },
   "zoneNames": {
     "z1": "जम्मू → उधमपुर (जखानी)",
