@@ -253,6 +253,7 @@
   },
   "reason": {
     "none": "ज़ोन {zone}: इस अवधि में बारिश, बर्फ़ या पाले का कोई कारण नहीं",
+    "in_tunnel": "{tunnel} के अंदर: बारिश, बर्फ़ और गिरते पत्थर यहाँ सड़क तक नहीं पहुँचते",
     "landslide_rain": "भूस्खलन: {hours} घंटे में {mm} मिमी बारिश",
     "landslide_rain_burst": "भूस्खलन: {hours} घंटे में {mm} मिमी बारिश ({burst_hours} घंटे में {burst_mm} मिमी)",
     "rockfall_rain": "चट्टान गिरना: {hours} घंटे में {mm} मिमी बारिश",
@@ -293,6 +294,10 @@
       "z5_qazigund": "क़ाज़ीगुंड",
       "z6_bijbehara": "अनंतनाग (बिजबेहड़ा)",
       "z6_srinagar": "श्रीनगर"
+    },
+    "tunnels": {
+      "chenani_nashri": "चेनानी–नाशरी सुरंग",
+      "banihal_qazigund": "बनिहाल–क़ाज़ीगुंड (नवयुग) सुरंग"
     }
   },
   "reports": {

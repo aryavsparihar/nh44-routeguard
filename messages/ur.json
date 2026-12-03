@@ -253,6 +253,7 @@
   },
   "reason": {
     "none": "زون {zone}: اس مدت میں بارش، برف یا پالے کی کوئی وجہ نہیں",
+    "in_tunnel": "{tunnel} کے اندر: بارش، برف اور گرتے پتھر یہاں سڑک تک نہیں پہنچتے",
     "landslide_rain": "لینڈ سلائیڈ: {hours} گھنٹے میں {mm} ملی میٹر بارش",
     "landslide_rain_burst": "لینڈ سلائیڈ: {hours} گھنٹے میں {mm} ملی میٹر بارش ({burst_hours} گھنٹے میں {burst_mm} ملی میٹر)",
     "rockfall_rain": "پتھر گرنا: {hours} گھنٹے میں {mm} ملی میٹر بارش",
@@ -293,6 +294,10 @@
       "z5_qazigund": "قاضی گنڈ",
       "z6_bijbehara": "اننت ناگ (بجبہاڑہ)",
       "z6_srinagar": "سری نگر"
+    },
+    "tunnels": {
+      "chenani_nashri": "چنینی–ناشری سرنگ",
+      "banihal_qazigund": "بانہال–قاضی گنڈ (نوَیُگ) سرنگ"
     }
   },
   "reports": {

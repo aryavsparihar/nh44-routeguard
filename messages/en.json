@@ -253,6 +253,7 @@
   },
   "reason": {
     "none": "Zone {zone}: no rain, snow or frost trigger in the window",
+    "in_tunnel": "Inside the {tunnel}: rain, snow and rockfall don't reach the road here",
     "landslide_rain": "Landslide: {mm} mm rain in {hours} h",
     "landslide_rain_burst": "Landslide: {mm} mm rain in {hours} h ({burst_mm} mm in {burst_hours} h)",
     "rockfall_rain": "Rockfall: {mm} mm rain in {hours} h",
@@ -293,6 +294,10 @@
       "z5_qazigund": "Qazigund",
       "z6_bijbehara": "Anantnag (Bijbehara)",
       "z6_srinagar": "Srinagar"
+    },
+    "tunnels": {
+      "chenani_nashri": "Chenani–Nashri tunnel",
+      "banihal_qazigund": "Banihal–Qazigund (Navyug) tunnel"
     }
   },
   "reports": {

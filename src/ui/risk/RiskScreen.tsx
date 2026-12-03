@@ -113,6 +113,8 @@ export function RiskScreen({ segments, bounds }: { segments: CorridorSegment[]; 
             id: h.h3_index,
             boundary: h.boundary,
             level: hazard ? levelFor(h.hazards[hazard]) : h.level,
+            // closuresByCell leaves tunnel cells out (src/shared/cell-closures.ts).
+            reason_code: h.reason_code ?? null,
           }))
         : [],
     [hexList, hazard],

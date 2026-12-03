@@ -78,6 +78,14 @@ describe("modelGaps", () => {
     expect(modelGaps([], [report("r1", 33.2, 75.2)])).toEqual([]);
   });
 
+  it("never flags a cell inside a tunnel: it scores Low because the weather can't reach it", () => {
+    const tunnel = { ...hex("t", 33.2, 75.2), reason_code: "in_tunnel" };
+    const portal = hex("p", 33.205, 75.2); // the open road beside it, about 0.6 km away
+    const gaps = modelGaps([tunnel, portal], [report("r1", 33.2, 75.2)]);
+    expect(gaps.map((g) => g.id)).toEqual(["p"]);
+    expect(modelGaps([tunnel], [report("r1", 33.2, 75.2)])).toEqual([]);
+  });
+
   it("groups by cell and hazard, most reports first, newest report first", () => {
     const far = hex("c", 33.3, 75.3);
     const gaps = modelGaps(

@@ -50,6 +50,12 @@ describe("closuresByCell", () => {
     expect(out.size).toBe(0);
   });
 
+  it("gives a closure to the open road, not to a cell inside a tunnel", () => {
+    const tunnel = { ...cell("t", 33.3365, 75.1924), reason_code: "in_tunnel" };
+    const out = closuresByCell([tunnel, cell("b", 33.35, 75.2)], [closure(1, "2018-02-06", 33.3365, 75.1924)]);
+    expect([...out.keys()]).toEqual(["b"]);
+  });
+
   it("gives nothing when the map has no cells", () => {
     expect(closuresByCell([], [closure(1, "2018-02-06", 33.3365, 75.1924)]).size).toBe(0);
   });

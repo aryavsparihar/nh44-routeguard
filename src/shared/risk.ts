@@ -14,6 +14,12 @@ export type Level = (typeof LEVELS)[number];
 
 export const ZONE_IDS = [1, 2, 3, 4, 5, 6] as const;
 
+// The reason code of a map cell that lies wholly inside a road tunnel
+// (data/hex_tunnels.csv): the job scores it 0, and the map, the tipping point,
+// closures and "reports vs the model" leave it out of anything about weather.
+export const IN_TUNNEL = "in_tunnel";
+export const inTunnel = (cell: { reason_code?: string | null }): boolean => cell.reason_code === IN_TUNNEL;
+
 export const EXPOSURE_BANDS = ["low", "some", "high", "very_high"] as const;
 export type ExposureBand = (typeof EXPOSURE_BANDS)[number];
 

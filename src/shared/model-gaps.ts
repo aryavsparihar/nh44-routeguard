@@ -10,7 +10,7 @@
 // Runs in the browser too: no server-only imports here.
 import type { PublicReport, RiskHex } from "./api-types";
 import { centresOf, nearestCell } from "./cell-closures";
-import { HAZARDS, levelFor, type Hazard } from "./risk";
+import { HAZARDS, inTunnel, levelFor, type Hazard } from "./risk";
 
 // A report is on a cell when that cell's centre is the nearest one and is
 // within 1 km. Res-8 cells are about 1 km across, so this is "this cell or
@@ -29,10 +29,12 @@ const isHazard = (h: string): h is Hazard => HAZARDS.includes(h as Hazard);
 
 // Call with the cells of the live "now" run and the reports still in force.
 // Accident and "other" reports are left out: the weather model doesn't score
-// them, so there is nothing to disagree with.
+// them, so there is nothing to disagree with. So are cells inside a tunnel:
+// they score Low because the weather can't reach the road there, not because
+// the model missed something, so a report goes to the open road beside them.
 export function modelGaps(cells: readonly RiskHex[], reports: readonly PublicReport[]): ModelGap[] {
   const byId = new Map(cells.map((c) => [c.h3_index, c]));
-  const centres = centresOf(cells.map((c) => ({ id: c.h3_index, boundary: c.boundary })));
+  const centres = centresOf(cells.filter((c) => !inTunnel(c)).map((c) => ({ id: c.h3_index, boundary: c.boundary })));
   const out = new Map<string, ModelGap>();
   for (const r of reports) {
     if (r.status !== "confirmed" || !isHazard(r.hazard_type)) continue;
