@@ -21,21 +21,31 @@ test("every screen says it is not an official police service", async ({ page }) 
   await expect(page.getByText("It is not an official government or police service")).toBeVisible();
 });
 
+// Each switch reloads the page. The new page's <html lang dir> comes with the
+// server's HTML, before React has attached the buttons' click handlers, so a
+// tap that soon does nothing (on the live site, far from this machine, that
+// window is long enough to fail about 1 run in 5). Tap again until the
+// language changes: a repeat tap on the chosen language does nothing.
+async function switchTo(page: Page, lang: "en" | "hi" | "ur") {
+  await expect(async () => {
+    await page.locator(`button[lang="${lang}"]`).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", lang, { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 test("switching to Urdu turns the page right-to-left, and back", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(page.getByRole("group", { name: "Language" }).getByRole("button", { name: "اردو" })).toBeVisible();
 
-  await page.getByRole("group", { name: "Language" }).getByRole("button", { name: "اردو" }).click();
-  await expect(page.locator("html")).toHaveAttribute("lang", "ur");
+  await switchTo(page, "ur");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 
-  await page.locator('button[lang="hi"]').click();
-  await expect(page.locator("html")).toHaveAttribute("lang", "hi");
+  await switchTo(page, "hi");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
 
-  await page.locator('button[lang="en"]').click();
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await switchTo(page, "en");
 });
 
 // Live-site sweep, 4 Dec 2026: /status stayed English in Hindi and Urdu, and
