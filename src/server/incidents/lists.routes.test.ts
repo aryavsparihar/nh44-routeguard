@@ -19,6 +19,7 @@ vi.mock("@/src/server/official-updates/official-updates.repository", () => updat
 const reportsRepo = vi.hoisted(() => ({ listActiveReports: vi.fn(), ACTIVE_STATUSES: ["unconfirmed", "confirmed"] }));
 vi.mock("@/src/server/reports/reports.repository", () => reportsRepo);
 
+const { clearMemoryCache } = await import("@/src/server/cache/memory");
 const { GET: zones } = (await import("@/src/server/routes")).routeAt("/api/v1/zones");
 const { GET: incidents } = (await import("@/src/server/routes")).routeAt("/api/v1/incidents");
 const { GET: updates } = (await import("@/src/server/routes")).routeAt("/api/v1/official-updates");
@@ -30,6 +31,7 @@ const get = (path: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearMemoryCache();
   db.getDb.mockResolvedValue({});
 });
 
@@ -39,6 +41,20 @@ describe("GET /api/v1/zones", () => {
     const res = await zones(get("/api/v1/zones"), noParams);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ data: [{ id: 1, name: "Jammu → Udhampur" }], meta: { count: 1, next_cursor: null } });
+  });
+
+  it("reads the database once and answers the next caller from memory", async () => {
+    zonesRepo.listZones.mockResolvedValue([{ id: 1, name: "Jammu → Udhampur" }]);
+    await zones(get("/api/v1/zones"), noParams);
+    const res = await zones(get("/api/v1/zones"), noParams);
+    expect((await res.json()).data).toHaveLength(1);
+    expect(zonesRepo.listZones).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't keep a failed read", async () => {
+    zonesRepo.listZones.mockRejectedValueOnce(new Error("down")).mockResolvedValueOnce([{ id: 1 }]);
+    expect((await zones(get("/api/v1/zones"), noParams)).status).toBe(500);
+    expect((await zones(get("/api/v1/zones"), noParams)).status).toBe(200);
   });
 });
 
@@ -58,6 +74,15 @@ describe("GET /api/v1/incidents", () => {
     const body = await (await incidents(get("/api/v1/incidents?limit=2&cursor=2026-07-22_8"), noParams)).json();
     expect(body.meta.next_cursor).toBeNull();
     expect(incidentsRepo.listVerifiedIncidents.mock.calls[0][1].after).toEqual({ date: "2026-07-22", id: 8 });
+  });
+
+  it("caches each page by its query, not across queries", async () => {
+    incidentsRepo.listVerifiedIncidents.mockResolvedValue([row(7, "2026-04-06")]);
+    await incidents(get("/api/v1/incidents?limit=100"), noParams);
+    await incidents(get("/api/v1/incidents?limit=100"), noParams);
+    expect(incidentsRepo.listVerifiedIncidents).toHaveBeenCalledTimes(1);
+    await incidents(get("/api/v1/incidents?limit=100&zone=3"), noParams);
+    expect(incidentsRepo.listVerifiedIncidents).toHaveBeenCalledTimes(2);
   });
 
   it.each(["?limit=101", "?limit=0", "?cursor=abc", "?cursor=2026-07-22_8;drop", "?zone=0"])("rejects %s", async (q) => {

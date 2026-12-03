@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Locale } from "@/src/i18n/routing";
 import { getDb } from "@/src/server/db";
-import { latestRunAt } from "@/src/server/health/health.repository";
+import { getLatestRun } from "@/src/server/risk/risk.service";
 import { corridorBounds, corridorSegments } from "@/src/shared/corridor";
 import { formatTime, isolate } from "@/src/shared/format";
 import { dataAgeMinutes } from "@/src/shared/freshness";
@@ -14,9 +14,9 @@ async function LastRun() {
   await connection(); // read the database on every visit, not at build time
   const t = await getTranslations("home");
   const locale = (await getLocale()) as Locale;
-  const { runAt } = await getDb()
-    .then(latestRunAt)
-    .catch(() => ({ runAt: null }));
+  // The same 60 s copy of the newest run that GET /api/v1/risk uses, so most
+  // visits read no database here (src/server/risk/risk.service.ts).
+  const { runAt } = await getLatestRun(getDb).catch(() => ({ runAt: null }));
   if (!runAt) return null; // the banner above already explains why
   return (
     <p className="text-sm text-secondary">
