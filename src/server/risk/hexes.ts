@@ -1,5 +1,5 @@
 import "server-only";
-import { cellToBoundary } from "h3-js";
+import { cellToBoundary, isValidCell } from "h3-js";
 import type { HexRow } from "./risk.repository";
 
 export type HexFeature = {
@@ -20,10 +20,13 @@ export type HexFeature = {
 };
 
 // The outline of each cell is worked out here, so the phone doesn't need
-// the H3 library (hundreds of KB) just to draw the map.
+// the H3 library (hundreds of KB) just to draw the map. A row whose id isn't
+// a real H3 cell is left out: cellToBoundary doesn't throw on one, it returns
+// a made-up shape far from the road (for "not-a-cell", one spanning the
+// Arctic), which the map would draw.
 export function withBoundaries(rows: HexRow[]): HexFeature[] {
   return rows
-    .filter((r): r is HexRow & { h3_index: string } => !!r.h3_index)
+    .filter((r): r is HexRow & { h3_index: string } => !!r.h3_index && isValidCell(r.h3_index))
     .map((r) => ({
       h3_index: r.h3_index,
       zone_id: r.zone_id,
