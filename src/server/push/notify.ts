@@ -55,7 +55,9 @@ export function updateAlert(
   return {
     title: t("push.update.title", { kind, title: u.title }).slice(0, 120),
     body: t("push.update.body", { where, source: u.source_name }).slice(0, 300),
-    url: "/status",
+    // The home screen, at its "Official updates" list (src/ui/risk/FeedLists.tsx),
+    // where the update is shown with its source.
+    url: "/#updates-heading",
     tag: `update-${u.id}`.slice(0, 64),
   };
 }
