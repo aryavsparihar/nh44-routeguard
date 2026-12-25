@@ -27,7 +27,7 @@ No sign-in is needed for the map, the 48 h strip and the advisor.
 
 ## Screenshots
 
-Pixel 5 size, taken with `node scripts/ui/screenshots.mjs` on 25 Nov 2026 with the demo data.
+Pixel 5 size, taken with `node scripts/ui/screenshots.mjs` on 25 Nov 2026 with the demo data. The map screens were retaken on 25 Dec 2026 with that day's scores.
 
 | | Map | 48 h strip | Advisor |
 | --- | --- | --- | --- |
