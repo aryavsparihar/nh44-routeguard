@@ -6,6 +6,7 @@ import type { GeoJSONSource, Map as MapLibreMap, Marker } from "maplibre-gl";
 import type { CorridorSegment, LngLat } from "@/src/shared/corridor";
 import type { PublicReport } from "@/src/shared/api-types";
 import type { Level } from "@/src/shared/risk";
+import { withoutBorders } from "./base-map";
 import { SimpleMap } from "./SimpleMap";
 import { centre, metresPerPixel, pickHex } from "./hex-pick";
 
@@ -168,6 +169,7 @@ export function RiskMap({
         const created = new maplibregl.Map({
           container: container.current,
           style: STYLE_URL,
+          transformStyle: withoutBorders, // no border lines or state names
           bounds,
           fitBoundsOptions: { padding: FIT_PADDING },
           attributionControl: { compact: true },
